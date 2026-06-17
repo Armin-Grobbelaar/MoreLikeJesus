@@ -1,20 +1,14 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import (
-    Column, String, Integer, Text, DateTime, Date, Boolean, SmallInteger
-)
+from sqlalchemy import Column, String, Integer, Text, DateTime, Date, SmallInteger
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from app.core.config import get_settings
 
 settings = get_settings()
 
-engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=False,
-    pool_recycle=3600,  # Recycle connections after 1 hour (MariaDB drops idle connections)
-    pool_pre_ping=True,  # Verify connection is alive before use
-)
+engine = create_async_engine(settings.DATABASE_URL, echo=False)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
@@ -24,7 +18,7 @@ class Base(DeclarativeBase):
 
 class Note(Base):
     __tablename__ = "notes"
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     book = Column(String(100), nullable=False)
     chapter = Column(Integer, nullable=False)
     verse = Column(Integer, nullable=True)
@@ -36,7 +30,7 @@ class Note(Base):
 
 class Highlight(Base):
     __tablename__ = "highlights"
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     book = Column(String(100), nullable=False)
     chapter = Column(Integer, nullable=False)
     verse = Column(Integer, nullable=False)
@@ -46,7 +40,7 @@ class Highlight(Base):
 
 class Bookmark(Base):
     __tablename__ = "bookmarks"
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     book = Column(String(100), nullable=False)
     chapter = Column(Integer, nullable=False)
     verse = Column(Integer, nullable=True)
@@ -56,7 +50,7 @@ class Bookmark(Base):
 
 class ReadingProgress(Base):
     __tablename__ = "reading_progress"
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     book = Column(String(100), nullable=False)
     chapter = Column(Integer, nullable=False)
     completed_date = Column(Date, nullable=False)
@@ -75,22 +69,22 @@ class InterlinearWord(Base):
     """One row per original-language word from STEPBible TAHOT/TAGNT (CC BY 4.0)."""
     __tablename__ = "interlinear_word"
     id = Column(Integer, primary_key=True, autoincrement=True)
-    testament = Column(String(2), nullable=False)   # OT | NT
+    testament = Column(String(2), nullable=False)
     book_number = Column(SmallInteger, nullable=False)
     chapter = Column(SmallInteger, nullable=False)
     verse = Column(SmallInteger, nullable=False)
     word_num = Column(SmallInteger, nullable=False)
-    original = Column(Text, nullable=False)          # Hebrew/Greek script
-    translit = Column(Text, nullable=True)           # Romanized
-    strongs = Column(String(12), nullable=True)      # e.g. H1254A
-    grammar_code = Column(Text, nullable=True)       # Raw morphology code
-    grammar_en = Column(Text, nullable=True)         # Decoded English description
-    gloss_en = Column(Text, nullable=True)           # English word gloss
-    gloss_af = Column(Text, nullable=True)           # Afrikaans
-    gloss_de = Column(Text, nullable=True)           # German
-    gloss_fr = Column(Text, nullable=True)           # French
-    gloss_nl = Column(Text, nullable=True)           # Dutch
-    lemma = Column(Text, nullable=True)              # Dictionary form
+    original = Column(Text, nullable=False)
+    translit = Column(Text, nullable=True)
+    strongs = Column(String(12), nullable=True)
+    grammar_code = Column(Text, nullable=True)
+    grammar_en = Column(Text, nullable=True)
+    gloss_en = Column(Text, nullable=True)
+    gloss_af = Column(Text, nullable=True)
+    gloss_de = Column(Text, nullable=True)
+    gloss_fr = Column(Text, nullable=True)
+    gloss_nl = Column(Text, nullable=True)
+    lemma = Column(Text, nullable=True)
 
 
 async def get_db():

@@ -25,7 +25,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import Optional
 
-import aiomysql
+import asyncpg
 import httpx
 
 logging.basicConfig(
@@ -37,25 +37,10 @@ log = logging.getLogger("seed_bibles")
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "mysql+aiomysql://ArminGrobbelaar:i%262%23Ya6ahhR4Xp.ef.PZ@mariadb-mariadb-1:3306/bible_app",
+    "postgresql+asyncpg://postgres:changeme@postgres_container:5432/bible_app",
 )
-
-# Parse aiomysql connection params from DATABASE_URL
-# Expected format: mysql+aiomysql://user:pass@host:port/dbname
-def _parse_db_url(url: str) -> dict:
-    from urllib.parse import urlparse, unquote
-    url = url.replace("mysql+aiomysql://", "mysql://")
-    p = urlparse(url)
-    return {
-        "host": p.hostname or "localhost",
-        "port": p.port or 3306,
-        "user": unquote(p.username or "root"),
-        "password": unquote(p.password or ""),
-        "db": p.path.lstrip("/"),
-        "charset": "utf8mb4",
-    }
-
-DB_PARAMS = _parse_db_url(DATABASE_URL)
+# asyncpg uses postgresql:// not postgresql+asyncpg://
+PG_DSN = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
 
 SCROLLMAPPER_BASE = (
     "https://raw.githubusercontent.com/scrollmapper/bible_databases/master/formats/csv"
@@ -181,50 +166,44 @@ ENGLISH_FALLBACK: list[tuple[str, str, str, str, str]] = [
 ALL_TO_SEED = TRANSLATIONS + ENGLISH_FALLBACK
 
 
-async def wait_for_db(retries: int = 30, delay: float = 2.0):
-    """Wait until MariaDB is ready."""
+async def wait_for_postgres(dsn: str, retries: int = 30, delay: float = 2.0):
+    """Wait until PostgreSQL is ready."""
     for i in range(retries):
         try:
-            conn = await aiomysql.connect(**DB_PARAMS)
-            conn.close()
-            log.info("MariaDB is ready.")
+            conn = await asyncpg.connect(dsn)
+            await conn.close()
+            log.info("PostgreSQL is ready.")
             return
         except Exception as e:
-            log.info("Waiting for MariaDB... (%d/%d) — %s", i + 1, retries, e)
+            log.info("Waiting for PostgreSQL... (%d/%d) — %s", i + 1, retries, e)
             await asyncio.sleep(delay)
-    raise RuntimeError("MariaDB never became available.")
+    raise RuntimeError("PostgreSQL never became available.")
 
 
-async def ensure_table(pool: aiomysql.Pool):
-    async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute("""
-                CREATE TABLE IF NOT EXISTS bible_text (
-                    id               BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                    translation_code VARCHAR(30)  NOT NULL,
-                    book_number      INTEGER      NOT NULL,
-                    chapter          INTEGER      NOT NULL,
-                    verse            INTEGER      NOT NULL,
-                    text             TEXT         NOT NULL,
-                    UNIQUE KEY uq_bible_text_ref (translation_code, book_number, chapter, verse)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-            """)
-            await cur.execute("""
-                CREATE INDEX ix_bible_text_lookup
-                ON bible_text (translation_code, book_number, chapter)
-            """)
-        await conn.commit()
+async def ensure_table(conn: asyncpg.Connection):
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bible_text (
+            id               BIGSERIAL PRIMARY KEY,
+            translation_code VARCHAR(30) NOT NULL,
+            book_number      INTEGER     NOT NULL,
+            chapter          INTEGER     NOT NULL,
+            verse            INTEGER     NOT NULL,
+            text             TEXT        NOT NULL,
+            CONSTRAINT uq_bible_text_ref
+                UNIQUE (translation_code, book_number, chapter, verse)
+        );
+        CREATE INDEX IF NOT EXISTS ix_bible_text_lookup
+            ON bible_text (translation_code, book_number, chapter);
+    """)
     log.info("bible_text table ensured.")
 
 
-async def is_seeded(pool: aiomysql.Pool, code: str) -> bool:
+async def is_seeded(pool: asyncpg.Pool, code: str) -> bool:
     async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                "SELECT COUNT(*) FROM bible_text WHERE translation_code = %s LIMIT 1", (code,)
-            )
-            row = await cur.fetchone()
-            return row[0] > 0
+        row = await conn.fetchrow(
+            "SELECT COUNT(*) AS n FROM bible_text WHERE translation_code = $1 LIMIT 1", code
+        )
+        return row["n"] > 0
 
 
 def parse_scrollmapper_csv(raw_text: str, code: str) -> list[tuple]:
@@ -273,7 +252,7 @@ def parse_scrollmapper_csv(raw_text: str, code: str) -> list[tuple]:
 
 
 async def seed_translation(
-    pool: aiomysql.Pool,
+    pool: asyncpg.Pool,
     code: str,
     filename: str,
     display: str,
@@ -300,18 +279,12 @@ async def seed_translation(
     log.info("  ↑ Inserting %d verses for %s…", len(rows), display)
     t0 = time.monotonic()
 
-    CHUNK = 2000
     async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            for i in range(0, len(rows), CHUNK):
-                chunk = rows[i:i + CHUNK]
-                await cur.executemany(
-                    """INSERT IGNORE INTO bible_text
-                       (translation_code, book_number, chapter, verse, text)
-                       VALUES (%s, %s, %s, %s, %s)""",
-                    chunk,
-                )
-        await conn.commit()
+        await conn.copy_records_to_table(
+            "bible_text",
+            records=rows,
+            columns=["translation_code", "book_number", "chapter", "verse", "text"],
+        )
 
     elapsed = time.monotonic() - t0
     log.info("  ✓ %s — %d verses in %.1fs", display, len(rows), elapsed)
@@ -322,17 +295,13 @@ async def main():
     log.info("Verbum Bible Seeder — starting")
     log.info("=" * 60)
 
-    await wait_for_db()
+    await wait_for_postgres(PG_DSN)
 
-    pool = await aiomysql.create_pool(**DB_PARAMS, minsize=1, maxsize=4)
+    pool = await asyncpg.create_pool(PG_DSN, min_size=1, max_size=4)
 
-    # Handle index-already-exists on first run vs subsequent
-    try:
-        await ensure_table(pool)
-    except Exception:
-        log.info("bible_text table already exists (index may already be created).")
+    async with pool.acquire() as conn:
+        await ensure_table(conn)
 
-    # Check which translations still need seeding
     todo = []
     for t in ALL_TO_SEED:
         if not await is_seeded(pool, t[0]):
@@ -340,8 +309,7 @@ async def main():
 
     if not todo:
         log.info("All translations already seeded — nothing to do.")
-        pool.close()
-        await pool.wait_closed()
+        await pool.close()
         return
 
     log.info("Translations to seed: %d", len(todo))
@@ -355,8 +323,7 @@ async def main():
         for code, filename, display, _lang, _dir in todo:
             await seed_translation(pool, code, filename, display, client)
 
-    pool.close()
-    await pool.wait_closed()
+    await pool.close()
     log.info("=" * 60)
     log.info("Seeding complete!")
     log.info("=" * 60)

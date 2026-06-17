@@ -21,7 +21,7 @@ import os
 import re
 import sys
 
-import aiomysql
+import asyncpg
 import httpx
 
 from app.scripts.interlinear_glosses import get_glosses
@@ -32,27 +32,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "mysql+aiomysql://ArminGrobbelaar:i%262%23Ya6ahhR4Xp.ef.PZ@mariadb-mariadb-1:3306/bible_app",
+    "postgresql+asyncpg://postgres:changeme@postgres_container:5432/bible_app",
 )
-
-
-# Parse aiomysql connection params from DATABASE_URL
-# Expected format: mysql+aiomysql://user:pass@host:port/dbname
-def _parse_db_url(url: str) -> dict:
-    from urllib.parse import urlparse, unquote
-    url = url.replace("mysql+aiomysql://", "mysql://")
-    p = urlparse(url)
-    return {
-        "host": p.hostname or "localhost",
-        "port": p.port or 3306,
-        "user": unquote(p.username or "root"),
-        "password": unquote(p.password or ""),
-        "db": p.path.lstrip("/"),
-        "charset": "utf8mb4",
-    }
-
-
-DB_PARAMS = _parse_db_url(DATABASE_URL)
+PG_DSN = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
 
 GITHUB_BASE = (
     "https://raw.githubusercontent.com/STEPBible/STEPBible-Data/master/"
@@ -207,63 +189,55 @@ def parse_stepbible_file(content: str, testament: str, test_mode: bool = False) 
 
 
 async def wait_for_db(retries: int = 30, delay: float = 2.0):
-    """Wait until MariaDB is ready."""
+    """Wait until PostgreSQL is ready."""
     for i in range(retries):
         try:
-            conn = await aiomysql.connect(**DB_PARAMS)
-            conn.close()
-            log.info("MariaDB is ready.")
+            conn = await asyncpg.connect(PG_DSN)
+            await conn.close()
+            log.info("PostgreSQL is ready.")
             return
         except Exception as e:
-            log.info("Waiting for MariaDB... (%d/%d) — %s", i + 1, retries, e)
+            log.info("Waiting for PostgreSQL... (%d/%d) — %s", i + 1, retries, e)
             await asyncio.sleep(delay)
-    raise RuntimeError("MariaDB never became available.")
+    raise RuntimeError("PostgreSQL never became available.")
 
 
-async def create_table(pool: aiomysql.Pool) -> None:
+async def create_table(pool: asyncpg.Pool) -> None:
     async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute("""
-                CREATE TABLE IF NOT EXISTS interlinear_word (
-                    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                    testament   VARCHAR(2)   NOT NULL,
-                    book_number SMALLINT     NOT NULL,
-                    chapter     SMALLINT     NOT NULL,
-                    verse       SMALLINT     NOT NULL,
-                    word_num    SMALLINT     NOT NULL,
-                    original    TEXT         NOT NULL,
-                    translit    TEXT,
-                    strongs     VARCHAR(12),
-                    grammar_code TEXT,
-                    grammar_en  TEXT,
-                    gloss_en    TEXT,
-                    gloss_af    TEXT,
-                    gloss_de    TEXT,
-                    gloss_fr    TEXT,
-                    gloss_nl    TEXT,
-                    lemma       TEXT,
-                    UNIQUE KEY uq_interlinear_word (testament, book_number, chapter, verse, word_num)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-            """)
-            try:
-                await cur.execute("""
-                    CREATE INDEX ix_interlinear_ref
-                        ON interlinear_word (book_number, chapter, verse)
-                """)
-            except Exception:
-                pass  # Index already exists
-            try:
-                await cur.execute("""
-                    CREATE INDEX ix_interlinear_strongs
-                        ON interlinear_word (strongs)
-                """)
-            except Exception:
-                pass  # Index already exists
-        await conn.commit()
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS interlinear_word (
+                id          BIGSERIAL PRIMARY KEY,
+                testament   CHAR(2)      NOT NULL,
+                book_number SMALLINT     NOT NULL,
+                chapter     SMALLINT     NOT NULL,
+                verse       SMALLINT     NOT NULL,
+                word_num    SMALLINT     NOT NULL,
+                original    TEXT         NOT NULL,
+                translit    TEXT,
+                strongs     VARCHAR(12),
+                grammar_code TEXT,
+                grammar_en  TEXT,
+                gloss_en    TEXT,
+                gloss_af    TEXT,
+                gloss_de    TEXT,
+                gloss_fr    TEXT,
+                gloss_nl    TEXT,
+                lemma       TEXT,
+                UNIQUE (testament, book_number, chapter, verse, word_num)
+            )
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS ix_interlinear_ref
+                ON interlinear_word (book_number, chapter, verse)
+        """)
+        await conn.execute("""
+            CREATE INDEX IF NOT EXISTS ix_interlinear_strongs
+                ON interlinear_word (strongs)
+        """)
 
 
 async def seed_file(
-    pool: aiomysql.Pool,
+    pool: asyncpg.Pool,
     url: str,
     testament: str,
     test_mode: bool,
@@ -288,19 +262,21 @@ async def seed_file(
     CHUNK = 2000
     inserted = 0
     async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            for i in range(0, len(rows), CHUNK):
-                chunk = rows[i:i + CHUNK]
-                await cur.executemany(
-                    """INSERT IGNORE INTO interlinear_word
-                       (testament, book_number, chapter, verse, word_num,
-                        original, translit, strongs, grammar_code, grammar_en,
-                        gloss_en, gloss_af, gloss_de, gloss_fr, gloss_nl, lemma)
-                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                    chunk,
-                )
-                inserted += len(chunk)
-        await conn.commit()
+        for i in range(0, len(rows), CHUNK):
+            chunk = rows[i:i + CHUNK]
+            await conn.executemany(
+                """
+                INSERT INTO interlinear_word
+                    (testament, book_number, chapter, verse, word_num,
+                     original, translit, strongs, grammar_code, grammar_en,
+                     gloss_en, gloss_af, gloss_de, gloss_fr, gloss_nl, lemma)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+                ON CONFLICT (testament, book_number, chapter, verse, word_num)
+                DO NOTHING
+                """,
+                chunk,
+            )
+            inserted += len(chunk)
 
     log.info("  ✓ Inserted %d rows (%s)", inserted, testament)
     return inserted
@@ -314,27 +290,25 @@ async def main(test_mode: bool = False) -> None:
 
     await wait_for_db()
 
-    pool = await aiomysql.create_pool(**DB_PARAMS, minsize=1, maxsize=3)
+    pool = await asyncpg.create_pool(PG_DSN, min_size=1, max_size=3)
 
     try:
         await create_table(pool)
     except Exception:
-        log.info("interlinear_word table already exists (index may already be created).")
+        log.info("interlinear_word table already exists.")
 
     # Check if BOTH OT and NT are already seeded
     async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute("SELECT COUNT(*) FROM interlinear_word WHERE testament='OT'")
-            row = await cur.fetchone()
-            ot_count = row[0] if row else 0
-            await cur.execute("SELECT COUNT(*) FROM interlinear_word WHERE testament='NT'")
-            row = await cur.fetchone()
-            nt_count = row[0] if row else 0
+        ot_count = await conn.fetchval(
+            "SELECT COUNT(*) FROM interlinear_word WHERE testament='OT'"
+        )
+        nt_count = await conn.fetchval(
+            "SELECT COUNT(*) FROM interlinear_word WHERE testament='NT'"
+        )
 
     if ot_count and ot_count > 1000 and nt_count and nt_count > 1000 and not test_mode:
         log.info("✓ Interlinear already seeded (OT=%d NT=%d). Skipping.", ot_count, nt_count)
-        pool.close()
-        await pool.wait_closed()
+        await pool.close()
         return
     if ot_count:
         log.info("Partial data found (OT=%d, NT=%d) — will fill missing testament(s).", ot_count, nt_count)
@@ -352,11 +326,10 @@ async def main(test_mode: bool = False) -> None:
                 url = GITHUB_BASE + filename
                 total += await seed_file(pool, url, "NT", test_mode, client)
 
-    log.info("══════════════════════════════════════════")
+    log.info("═" * 42)
     log.info("✓ Interlinear seeding complete — %d words total", total)
-    log.info("══════════════════════════════════════════")
-    pool.close()
-    await pool.wait_closed()
+    log.info("═" * 42)
+    await pool.close()
 
 
 if __name__ == "__main__":

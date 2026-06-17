@@ -3,9 +3,7 @@ from functools import lru_cache
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = (
-        "mysql+aiomysql://ArminGrobbelaar:i%262%23Ya6ahhR4Xp.ef.PZ@mariadb-mariadb-1:3306/bible_app"
-    )
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:changeme@postgres_container:5432/bible_app"
     ESV_API_KEY: str = ""
     BIBLE_GO_API_URL: str = "http://localhost:8084"
     SECRET_KEY: str = "changeme"
