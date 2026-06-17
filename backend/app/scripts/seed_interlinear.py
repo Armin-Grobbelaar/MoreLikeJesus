@@ -154,7 +154,7 @@ def parse_stepbible_file(content: str, testament: str, test_mode: bool = False) 
             strongs_primary = re.sub(r'[{}]', '', raw)
 
         # Clean up gloss — remove <angle> and [square] brackets
-        gloss_en = re.sub(r'[<\[>\\\]', '', gloss_en).strip() if gloss_en else ""
+        gloss_en = re.sub(r'[<>\[\]\\]', '', gloss_en).strip() if gloss_en else ""
 
         # Decode morphology
         grammar_en = decode_morphology(grammar, testament)
