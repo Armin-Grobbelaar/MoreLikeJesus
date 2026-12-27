@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { api, Translation } from '@/lib/api';
-import { ChevronLeft, ChevronRight, ChevronDown, Bookmark, StickyNote, X, Check, Globe, BookOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Bookmark, StickyNote, X, Check, Globe, BookOpen, Columns, Rows } from 'lucide-react';
 
 const COLORS = ['yellow', 'green', 'blue', 'pink', 'purple', 'orange'];
 
@@ -30,6 +30,7 @@ export default function ReaderPage() {
   const [showBookNav, setShowBookNav] = useState(false);
   const [bookSearch,  setBookSearch]  = useState('');
   const [navBook,     setNavBook]     = useState<string>(bookName);
+  const [compareAligned, setCompareAligned] = useState(false);
   const [verseCtx,    setVerseCtx]    = useState<VerseCtx | null>(null);
   const [noteModal,   setNoteModal]   = useState<NoteModal | null>(null);
   const [noteContent, setNoteContent] = useState('');
@@ -37,8 +38,13 @@ export default function ReaderPage() {
 
   // Load metadata once
   useEffect(() => {
+    const savedDefault = typeof window !== 'undefined' ? localStorage.getItem('bible-default-trans') : null;
+    if (savedDefault && !selectedTrans.includes(savedDefault)) {
+      setSelectedTrans(prev => [savedDefault, ...prev.slice(1)]);
+    }
     api.getBooks().then(setBooks).catch(() => {});
     api.getTranslations().then(setAllTranslations).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Load passage + annotations when nav or translation selection changes
@@ -176,6 +182,17 @@ export default function ReaderPage() {
           </div>
 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {selectedTrans.length > 1 && (
+              <button
+                className="btn btn-ghost"
+                style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '0.78rem' }}
+                onClick={e => { e.stopPropagation(); setCompareAligned(v => !v); }}
+                title="Switch between side-by-side columns and verse-aligned comparison"
+              >
+                {compareAligned ? <Columns size={13} /> : <Rows size={13} />}
+                {compareAligned ? 'Columns' : 'Verse Compare'}
+              </button>
+            )}
             <button
               className="btn btn-ghost"
               style={{ display: 'flex', alignItems: 'center', gap: 6 }}
@@ -302,6 +319,64 @@ export default function ReaderPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : compareAligned && columns.length > 1 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {(() => {
+                const verseNums = Array.from(
+                  new Set(columns.flatMap(c => c.verses.map(v => v.verse)))
+                ).sort((a, b) => a - b);
+                return verseNums.map(vNum => (
+                  <div
+                    key={vNum}
+                    className="card"
+                    style={{ padding: '14px 18px' }}
+                    onClick={e => handleVerseClick(e, vNum)}
+                  >
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)', marginBottom: 8 }}>
+                      {bookName} {chapterNum}:{vNum}
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {columns.map(col => {
+                        const v = col.verses.find(x => x.verse === vNum);
+                        const isRtl = col.direction === 'rtl';
+                        return (
+                          <div
+                            key={col.translation}
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: '110px 1fr',
+                              gap: 12,
+                              alignItems: 'baseline',
+                              paddingBottom: 6,
+                              borderBottom: '1px solid var(--border)',
+                            }}
+                          >
+                            <div>
+                              <span className="translation-badge">{col.translation}</span>
+                              {col.language_name && (
+                                <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                                  {col.language_name}
+                                </div>
+                              )}
+                            </div>
+                            <div
+                              dir={isRtl ? 'rtl' : 'ltr'}
+                              style={{
+                                textAlign: isRtl ? 'right' : 'left',
+                                fontFamily: isRtl ? '"Noto Serif Hebrew", "SBL Hebrew", serif' : 'Lora, serif',
+                                lineHeight: 1.7,
+                              }}
+                            >
+                              {v ? v.text : <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>—</span>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ));
+              })()}
             </div>
           ) : (
             <div className={`reader-grid cols-${colCount}`}>

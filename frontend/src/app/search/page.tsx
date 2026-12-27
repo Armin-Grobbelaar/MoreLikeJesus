@@ -1,19 +1,29 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { Search } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, Translation } from '@/lib/api';
 
-const TRANSLATIONS = ['KJV','ASV','BBE','NIV','NKJV','NLT','NASB','ESV','WEB','YLT'];
+const FALLBACK_TRANSLATIONS = ['KJV', 'ASV', 'BBE', 'BSB', 'Darby', 'YLT'];
 
 export default function SearchPage() {
   const router = useRouter();
-  const [query,       setQuery]       = useState('');
-  const [translation, setTranslation] = useState('KJV');
-  const [results,     setResults]     = useState<any[]>([]);
-  const [loading,     setLoading]     = useState(false);
-  const [searched,    setSearched]    = useState(false);
+  const [query,        setQuery]        = useState('');
+  const [translation,  setTranslation]  = useState('KJV');
+  const [translations, setTranslations] = useState<Translation[]>([]);
+  const [results,      setResults]      = useState<any[]>([]);
+  const [loading,      setLoading]      = useState(false);
+  const [searched,     setSearched]     = useState(false);
+
+  useEffect(() => {
+    api.getTranslations()
+      .then((list: Translation[]) => {
+        const avail = list.filter(t => t.available !== false);
+        if (avail.length > 0) setTranslations(avail);
+      })
+      .catch(() => {});
+  }, []);
 
   const doSearch = async () => {
     if (query.trim().length < 2) return;
@@ -33,7 +43,11 @@ export default function SearchPage() {
         <div className="page-header">
           <h1 className="page-title">Search the Bible</h1>
           <select className="nav-select" value={translation} onChange={e => setTranslation(e.target.value)}>
-            {TRANSLATIONS.map(t => <option key={t} value={t}>{t}</option>)}
+            {translations.length > 0
+              ? translations.map(t => (
+                  <option key={t.id} value={t.id}>{t.id} — {t.language_name}</option>
+                ))
+              : FALLBACK_TRANSLATIONS.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
 

@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 export default function HomePage() {
   const router = useRouter();
   const [plan, setPlan]           = useState<any>(null);
+  const [votd, setVotd]           = useState<any>(null);
   const [bookmarks, setBookmarks] = useState<any[]>([]);
   const [notes, setNotes]         = useState<any[]>([]);
   const [loading, setLoading]     = useState(true);
@@ -15,10 +16,12 @@ export default function HomePage() {
   useEffect(() => {
     Promise.all([
       api.getTodayReading().catch(() => null),
+      api.getVerseOfTheDay('KJV', 'en').catch(() => null),
       api.getBookmarks().catch(() => []),
       api.getNotes().catch(() => []),
-    ]).then(([p, b, n]) => {
+    ]).then(([p, v, b, n]) => {
       setPlan(p);
+      setVotd(v);
       setBookmarks((b as any[])?.slice(0, 4) ?? []);
       setNotes((n as any[])?.slice(0, 4) ?? []);
       setLoading(false);
@@ -73,6 +76,27 @@ export default function HomePage() {
               {plan?.total_chapters_read ?? 0} of 1,189 chapters read
             </p>
           </div>
+
+          {/* Verse of the Day */}
+          {votd && (
+            <div className="glass-card" style={{ padding: 22, marginBottom: 22, borderColor: 'rgba(167,139,250,0.28)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontWeight: 700, fontSize: '0.75rem', color: 'var(--accent)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                  Verse of the Day · {votd.reference} ({votd.translation})
+                </span>
+                <button
+                  className="btn btn-ghost"
+                  style={{ fontSize: '0.75rem', padding: '3px 10px' }}
+                  onClick={() => router.push(`/read/${encodeURIComponent(votd.book)}/${votd.chapter}`)}
+                >
+                  Read chapter <ArrowRight size={12} />
+                </button>
+              </div>
+              <p style={{ fontFamily: 'Lora, serif', fontSize: '1.08rem', lineHeight: 1.7, color: 'var(--text-primary)' }}>
+                &ldquo;{votd.text}&rdquo;
+              </p>
+            </div>
+          )}
 
           {/* Today's reading */}
           {plan?.next_reading && (

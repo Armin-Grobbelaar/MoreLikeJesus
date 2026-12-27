@@ -75,3 +75,46 @@ def test_nt_books_count():
     data = client.get("/api/v1/passages/books").json()
     nt = [b for b in data if b["testament"] == "NT"]
     assert len(nt) == 27
+
+
+def test_info_includes_mcp():
+    """Info endpoint advertises MCP endpoint and counts."""
+    client = _get_client()
+    res = client.get("/api/v1/info")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["books_count"] == 66
+    assert data["mcp_endpoint"] == "/mcp"
+
+
+def test_verse_of_the_day_with_mock_db():
+    """GET /api/v1/passages/verse-of-the-day returns structured daily verse."""
+    from unittest.mock import AsyncMock, MagicMock
+    from app.main import app
+    from app.models.database import get_db
+
+    mock_row = MagicMock()
+    mock_row.verse = 16
+    mock_row.text = "For God so loved the world..."
+
+    mock_res = MagicMock()
+    mock_res.all.return_value = [mock_row]
+
+    mock_db = AsyncMock()
+    mock_db.execute.return_value = mock_res
+
+    async def override_db():
+        yield mock_db
+
+    app.dependency_overrides[get_db] = override_db
+    try:
+        client = _get_client()
+        res = client.get("/api/v1/passages/verse-of-the-day?translation=KJV&language=en&for_date=2026-12-27")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["date"] == "2026-12-27"
+        assert body["translation"] == "KJV"
+        assert body["language"] == "en"
+        assert body["text"] == "For God so loved the world..."
+    finally:
+        app.dependency_overrides.clear()

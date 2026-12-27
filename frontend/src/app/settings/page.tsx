@@ -2,11 +2,12 @@
 import { useState, useEffect } from 'react';
 import { Sidebar } from '@/components/Sidebar';
 import { Check, Monitor, BookOpen, Type } from 'lucide-react';
+import { api, Translation } from '@/lib/api';
 
 const FONT_SIZES   = ['small', 'medium', 'large', 'xlarge'] as const;
 const FONT_SIZE_PX = { small: '0.9rem', medium: '1.05rem', large: '1.2rem', xlarge: '1.35rem' } as const;
 const READER_FONTS = ['Lora', 'Georgia', 'Inter', 'serif'];
-const DEFAULT_TRANS = ['KJV', 'ESV', 'NIV', 'ASV', 'NKJV', 'NLT', 'NASB'];
+const FALLBACK_TRANS = ['KJV', 'ASV', 'BBE', 'BSB', 'Darby', 'YLT'];
 const PARA_COLS    = ['1', '2', '3', '4'];
 
 export default function SettingsPage() {
@@ -14,6 +15,7 @@ export default function SettingsPage() {
   const [readerFont,    setReaderFont]    = useState('Lora');
   const [defaultTrans,  setDefaultTrans]  = useState('KJV');
   const [defaultCols,   setDefaultCols]   = useState('2');
+  const [availTrans,    setAvailTrans]    = useState<string[]>(FALLBACK_TRANS);
   const [saved,         setSaved]         = useState(false);
 
   useEffect(() => {
@@ -21,6 +23,12 @@ export default function SettingsPage() {
     setReaderFont(localStorage.getItem('bible-reader-font') || 'Lora');
     setDefaultTrans(localStorage.getItem('bible-default-trans') || 'KJV');
     setDefaultCols(localStorage.getItem('bible-default-cols') || '2');
+    api.getTranslations()
+      .then((list: Translation[]) => {
+        const ids = list.filter(t => t.available !== false).map(t => t.id);
+        if (ids.length > 0) setAvailTrans(ids);
+      })
+      .catch(() => {});
   }, []);
 
   const save = () => {
@@ -85,7 +93,7 @@ export default function SettingsPage() {
 
             <Section title="Default Translation" icon={<BookOpen size={16} style={{ color: '#4ade80' }} />}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {DEFAULT_TRANS.map(t => (
+                {availTrans.map(t => (
                   <button key={t} className={`trans-tag ${defaultTrans === t ? 'selected' : ''}`}
                     onClick={() => setDefaultTrans(t)}>{t}</button>
                 ))}

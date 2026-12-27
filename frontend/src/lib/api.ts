@@ -35,6 +35,9 @@ export const api = {
   getParallel: (book: string, chapter: number, translations: string[]) =>
     apiFetch(`/api/v1/passages/parallel/${encodeURIComponent(book)}/${chapter}?translations=${translations.join(',')}`),
 
+  getVerseOfTheDay: (translation = 'KJV', language = 'en') =>
+    apiFetch(`/api/v1/passages/verse-of-the-day?translation=${encodeURIComponent(translation)}&language=${encodeURIComponent(language)}`),
+
   search: (q: string, translation: string) =>
     apiFetch(`/api/v1/passages/search?q=${encodeURIComponent(q)}&translation=${translation}`),
 
