@@ -87,7 +87,7 @@ def get_book_by_name(name: str):
 # source values:
 #   "local-db"   — seeded into PostgreSQL bible_text table (fully offline)
 #   "selfhosted" — served by samhaswon/selfhosted-bible container
-#   "go-api"     — served by rkeplin/bible-go-api container (MariaDB)
+#   "go-api"     — served by rkeplin/bible-go-api container
 #   "esv-api"    — Crossway ESV API (online, cached locally ≤490 verses)
 
 TRANSLATIONS = [
@@ -119,7 +119,7 @@ TRANSLATIONS = [
      "copyright": "ESV® Bible © 2001 Crossway. All rights reserved."},
     # ── Afrikaans (SWORD AFR1953 — optional import, non-commercial only) ─────
     {"id": "AFR1953","name": "Afrikaans Bybel 1933/1953",        "source": "local-db",   "language": "af", "language_name": "Afrikaans",        "offline": True,  "direction": "ltr",
-     "note": "Run: docker exec bible-backend python -m app.scripts.import_sword_afr"},
+     "note": "Run: docker exec morelikejesus-backend python -m app.scripts.import_sword_afr"},
     # ── Hebrew ───────────────────────────────────────────────────────────────
     {"id": "HebModern","name": "Modern Hebrew Bible (עברית)",    "source": "local-db",   "language": "he", "language_name": "Hebrew",           "offline": True,  "direction": "rtl"},
     # ── Greek ────────────────────────────────────────────────────────────────

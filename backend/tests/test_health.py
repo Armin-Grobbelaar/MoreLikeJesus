@@ -1,4 +1,4 @@
-"""Smoke tests for the Verbum Bible backend API.
+"""Smoke tests for the MoreLikeJesus Bible backend API.
 
 Sync tests only — no async framework needed. The static endpoints
 (books, translations, health) are exercised via httpx's sync client.
@@ -20,12 +20,13 @@ def test_health_endpoint():
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
+    assert data["service"] == "morelikejesus-backend"
 
 
 def test_books_endpoint_returns_all_66():
     """Books endpoint returns the canonical 66-book list."""
     client = _get_client()
-    response = client.get("/api/v1/books")
+    response = client.get("/api/v1/passages/books")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
@@ -37,7 +38,7 @@ def test_books_endpoint_returns_all_66():
 def test_books_have_required_fields():
     """Each book entry has required metadata fields."""
     client = _get_client()
-    response = client.get("/api/v1/books")
+    response = client.get("/api/v1/passages/books")
     data = response.json()
     for book in data:
         assert "id" in book
@@ -50,7 +51,7 @@ def test_books_have_required_fields():
 def test_translations_endpoint():
     """Translations endpoint returns list with required fields."""
     client = _get_client()
-    response = client.get("/api/v1/translations")
+    response = client.get("/api/v1/passages/translations")
     assert response.status_code == 200
     data = response.json()
     assert isinstance(data, list)
@@ -63,7 +64,7 @@ def test_translations_endpoint():
 def test_ot_books_count():
     """Old Testament has exactly 39 books."""
     client = _get_client()
-    data = client.get("/api/v1/books").json()
+    data = client.get("/api/v1/passages/books").json()
     ot = [b for b in data if b["testament"] == "OT"]
     assert len(ot) == 39
 
@@ -71,6 +72,6 @@ def test_ot_books_count():
 def test_nt_books_count():
     """New Testament has exactly 27 books."""
     client = _get_client()
-    data = client.get("/api/v1/books").json()
+    data = client.get("/api/v1/passages/books").json()
     nt = [b for b in data if b["testament"] == "NT"]
     assert len(nt) == 27

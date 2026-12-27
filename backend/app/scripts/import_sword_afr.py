@@ -10,10 +10,10 @@ via the CrossWire SWORD module.
     For commercial licensing, contact: www.biblesa.co.za
 
 Usage (run once after container is up):
-    docker exec bible-backend python -m app.scripts.import_sword_afr
+    docker exec morelikejesus-backend python -m app.scripts.import_sword_afr
 
 The script downloads the Afr1953 SWORD module from CrossWire, extracts the
-plain-text verses, and inserts them into bible_text with code "AFR1953".
+plain-text verses, and inserts them into PostgreSQL bible_text with code "AFR1953".
 """
 
 import asyncio
@@ -23,7 +23,7 @@ import logging
 import os
 import zipfile
 
-import aiomysql
+import asyncpg
 import httpx
 
 log = logging.getLogger("import_sword_afr")
@@ -31,25 +31,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "mysql+aiomysql://ArminGrobbelaar:i%262%23Ya6ahhR4Xp.ef.PZ@mariadb-mariadb-1:3306/bible_app",
+    "postgresql+asyncpg://postgres:changeme@postgres:5432/bible_app",
 )
-
-
-def _parse_db_url(url: str) -> dict:
-    from urllib.parse import urlparse, unquote
-    url = url.replace("mysql+aiomysql://", "mysql://")
-    p = urlparse(url)
-    return {
-        "host": p.hostname or "localhost",
-        "port": p.port or 3306,
-        "user": unquote(p.username or "root"),
-        "password": unquote(p.password or ""),
-        "db": p.path.lstrip("/"),
-        "charset": "utf8mb4",
-    }
-
-
-DB_PARAMS = _parse_db_url(DATABASE_URL)
+PG_DSN = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
 
 # CrossWire public FTP mirror
 SWORD_MODULE_URL = (
@@ -112,21 +96,17 @@ async def main():
         print("Aborted. No data was downloaded or imported.")
         return
 
-    pool = await aiomysql.create_pool(**DB_PARAMS, minsize=1, maxsize=2)
+    pool = await asyncpg.create_pool(PG_DSN, min_size=1, max_size=2)
 
     async with pool.acquire() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(
-                "SELECT COUNT(*) FROM bible_text WHERE translation_code = %s",
-                (TRANSLATION_CODE,),
-            )
-            row = await cur.fetchone()
-            exists = row[0] if row else 0
+        exists = await conn.fetchval(
+            "SELECT COUNT(*) FROM bible_text WHERE translation_code = $1",
+            TRANSLATION_CODE,
+        ) or 0
 
     if exists > 0:
         log.info("AFR1953 already imported (%d verses). Skipping.", exists)
-        pool.close()
-        await pool.wait_closed()
+        await pool.close()
         return
 
     log.info("Downloading SWORD module from CrossWire...")
@@ -137,8 +117,7 @@ async def main():
             log.info("Downloaded %d bytes.", len(resp.content))
         except Exception as e:
             log.error("Download failed: %s", e)
-            pool.close()
-            await pool.wait_closed()
+            await pool.close()
             return
 
     rows = extract_sword_text(resp.content)
@@ -169,22 +148,21 @@ async def main():
     if rows:
         CHUNK = 2000
         async with pool.acquire() as conn:
-            async with conn.cursor() as cur:
-                for i in range(0, len(rows), CHUNK):
-                    chunk = rows[i:i + CHUNK]
-                    await cur.executemany(
-                        """INSERT IGNORE INTO bible_text
-                           (translation_code, book_number, chapter, verse, text)
-                           VALUES (%s, %s, %s, %s, %s)""",
-                        chunk,
-                    )
-            await conn.commit()
+            for i in range(0, len(rows), CHUNK):
+                chunk = rows[i:i + CHUNK]
+                await conn.executemany(
+                    """INSERT INTO bible_text
+                       (translation_code, book_number, chapter, verse, text)
+                       VALUES ($1, $2, $3, $4, $5)
+                       ON CONFLICT (translation_code, book_number, chapter, verse)
+                       DO NOTHING""",
+                    chunk,
+                )
         log.info("✓ Imported %d AFR1953 verses.", len(rows))
     else:
         log.warning("No verses imported. Provide /data/afr1953.csv to import manually.")
 
-    pool.close()
-    await pool.wait_closed()
+    await pool.close()
 
 
 if __name__ == "__main__":

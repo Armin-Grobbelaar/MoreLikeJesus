@@ -21,6 +21,10 @@ export default function InterlinearLanding() {
   const [selectedBook, setSelectedBook] = useState('Genesis');
   const [selectedChapter, setSelectedChapter] = useState(1);
   const [availability, setAvailability] = useState<any>(null);
+  const [translateInput, setTranslateInput] = useState('');
+  const [translateResult, setTranslateResult] = useState<any>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
 
   useEffect(() => {
     api.getBooks().then(setBooks).catch(() => {});
@@ -34,6 +38,22 @@ export default function InterlinearLanding() {
   const maxChapters = bookData?.chapters ?? 1;
 
   const go = () => router.push(`/interlinear/${encodeURIComponent(selectedBook)}/${selectedChapter}`);
+
+  const runTranslate = async (sample?: string) => {
+    const query = (sample ?? translateInput).trim();
+    if (!query) return;
+    if (sample) setTranslateInput(sample);
+    setTranslating(true);
+    setTranslateError(null);
+    try {
+      const res = await api.translateOriginal(query);
+      setTranslateResult(res);
+    } catch (e: any) {
+      setTranslateError(e.message ?? 'Translation failed');
+    } finally {
+      setTranslating(false);
+    }
+  };
 
   return (
     <div className="app-shell">
@@ -78,7 +98,7 @@ export default function InterlinearLanding() {
                 </p>
                 {!availability.seeded && (
                   <code style={{ fontSize: '0.75rem', color: 'var(--accent)', marginTop: 6, display: 'block' }}>
-                    docker exec bible-backend python -m app.scripts.seed_interlinear
+                    docker exec morelikejesus-backend python -m app.scripts.seed_interlinear
                   </code>
                 )}
               </div>
@@ -132,6 +152,95 @@ export default function InterlinearLanding() {
                 <BookOpen size={14} /> Open Interlineêr
               </button>
             </div>
+          </div>
+
+          {/* Greek / Hebrew -> English Translator */}
+          <div className="card" style={{ marginBottom: 28 }}>
+            <h2 style={{ fontFamily: '"Lora", serif', fontSize: '1.05rem', marginBottom: 6, color: 'var(--text-primary)' }}>
+              Greek / Hebrew → English Translator
+            </h2>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: 12 }}>
+              Paste Greek, Hebrew, or Strong&apos;s numbers (e.g. <code>H7225 H1254 H430</code> or <code>ἐν ἀρχῇ ἦν ὁ λόγος</code>) for word-by-word English translation.
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <input
+                type="text"
+                className="nav-select"
+                value={translateInput}
+                onChange={e => setTranslateInput(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && runTranslate()}
+                placeholder="בְּרֵאשִׁית בָּרָא אֱלֹהִים  or  ἐν ἀρχῇ ἦν ὁ λόγος"
+                style={{ flex: 1, minWidth: 240 }}
+              />
+              <button
+                className="btn btn-primary"
+                onClick={() => runTranslate()}
+                disabled={translating || !translateInput.trim()}
+                style={{ height: 38 }}
+              >
+                {translating ? 'Translating…' : 'Translate to English'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: translateResult || translateError ? 14 : 0 }}>
+              <button
+                className="trans-tag"
+                onClick={() => runTranslate('בְּרֵאשִׁית בָּרָא אֱלֹהִים')}
+              >
+                Try Hebrew (Gen 1:1)
+              </button>
+              <button
+                className="trans-tag"
+                onClick={() => runTranslate('ἐν ἀρχῇ ἦν ὁ λόγος')}
+              >
+                Try Greek (John 1:1)
+              </button>
+              <button
+                className="trans-tag"
+                onClick={() => runTranslate('G26 G2316 G5547')}
+              >
+                Try Strong&apos;s (G26 G2316 G5547)
+              </button>
+            </div>
+            {translateError && (
+              <p style={{ color: '#ef4444', fontSize: '0.8rem' }}>{translateError}</p>
+            )}
+            {translateResult && (
+              <div style={{ marginTop: 8 }}>
+                {translateResult.literal_en && (
+                  <div style={{
+                    padding: '10px 14px', borderRadius: 8, marginBottom: 12,
+                    background: 'rgba(167,139,250,0.08)', border: '1px solid rgba(167,139,250,0.25)',
+                    fontSize: '0.9rem',
+                  }}>
+                    <strong style={{ color: 'var(--accent)', marginRight: 8 }}>English:</strong>
+                    {translateResult.literal_en}
+                  </div>
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {(translateResult.tokens ?? []).map((t: any, idx: number) => (
+                    <div key={idx} style={{
+                      background: 'var(--bg-glass)', border: '1px solid var(--border)',
+                      borderRadius: 8, padding: '8px 12px', minWidth: 110,
+                    }}>
+                      <div style={{ fontSize: '1.05rem', fontWeight: 600, direction: t.direction === 'rtl' ? 'rtl' : 'ltr' }}>
+                        {t.original}
+                      </div>
+                      {t.translit && (
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>/{t.translit}/</div>
+                      )}
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)', marginTop: 3 }}>
+                        {t.gloss_en ?? '—'}
+                      </div>
+                      {(t.strongs || t.grammar_en) && (
+                        <div style={{ fontSize: '0.68rem', color: 'var(--accent)', marginTop: 2 }}>
+                          {[t.strongs, t.grammar_en].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Featured passages */}

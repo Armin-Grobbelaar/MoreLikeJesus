@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Verbum — Bible Reading',
-  description: 'Self-hosted Bible reading app: multiple translations, notes, highlights, reading plans.',
+  title: 'MoreLikeJesus — Bible Reading & Interlinear Study',
+  description: 'Self-hosted PostgreSQL Bible reading app: multiple translations, Greek/Hebrew-to-English interlinear study, notes, highlights, reading plans.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -3,12 +3,16 @@ Interlinear Bible API — word-for-word Hebrew/Greek with multilingual glosses.
 
 Data: STEPBible-Data CC BY 4.0 — attribution: STEPBible.org / Tyndale House Cambridge
 """
+import re
+import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
 from app.models.database import InterlinearWord, get_db
+from app.scripts.interlinear_glosses import get_glosses
 from app.services.bible_data import BOOKS
 
 router = APIRouter(prefix="/interlinear", tags=["interlinear"])
@@ -44,6 +48,123 @@ def _word_to_dict(w: InterlinearWord) -> dict:
     }
 
 
+def _assemble_literal_en(words: list) -> str:
+    """Assemble a readable word-for-word English literal translation from gloss_en tokens."""
+    parts: list[str] = []
+    for w in words:
+        gloss = w.get("gloss_en") if isinstance(w, dict) else getattr(w, "gloss_en", None)
+        if not gloss:
+            continue
+        cleaned = gloss.strip()
+        if not cleaned or cleaned in {"~", "-", "—"}:
+            continue
+        parts.append(cleaned)
+    return " ".join(parts)
+
+
+def _strip_marks(s: str) -> str:
+    """Remove combining diacritics/niqqud/accents for fuzzy Greek/Hebrew matching."""
+    nfd = unicodedata.normalize("NFD", s)
+    return "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
+
+
+_STRONGS_RE = re.compile(r"^[HhGg]\d+[A-Za-z]?$")
+_PUNCT_RE = re.compile(r"^[\s.,;:··׃־()\[\]\"'«»]+|[\s.,;:··׃־()\[\]\"'«»]+$")
+
+
+class TranslateRequest(BaseModel):
+    text: str
+
+
+async def _translate_text_impl(raw_text: str, db: AsyncSession) -> dict:
+    tokens_raw = [t for t in raw_text.strip().split() if t.strip()]
+    if not tokens_raw:
+        raise HTTPException(status_code=400, detail="Provide Greek, Hebrew, or Strong's text to translate.")
+
+    translated: list[dict] = []
+    for raw_tok in tokens_raw[:100]:
+        tok = _PUNCT_RE.sub("", raw_tok)
+        if not tok:
+            continue
+
+        match_word: Optional[InterlinearWord] = None
+        if _STRONGS_RE.match(tok):
+            code = tok.upper()
+            stmt = select(InterlinearWord).where(InterlinearWord.strongs == code).limit(1)
+            res = await db.execute(stmt)
+            match_word = res.scalars().first()
+            if not match_word and code[-1].isalpha():
+                stmt = select(InterlinearWord).where(InterlinearWord.strongs == code[:-1]).limit(1)
+                res = await db.execute(stmt)
+                match_word = res.scalars().first()
+            if match_word:
+                d = _word_to_dict(match_word)
+                d["input"] = raw_tok
+                translated.append(d)
+            else:
+                multi = get_glosses(code)
+                translated.append({
+                    "input": raw_tok,
+                    "original": code,
+                    "translit": None,
+                    "strongs": code,
+                    "grammar_code": None,
+                    "grammar_en": None,
+                    "gloss_en": None,
+                    "gloss_af": multi.get("af"),
+                    "gloss_de": multi.get("de"),
+                    "gloss_fr": multi.get("fr"),
+                    "gloss_nl": multi.get("nl"),
+                    "direction": "rtl" if code.startswith("H") else "ltr",
+                })
+            continue
+
+        # Exact match on original Greek/Hebrew word
+        stmt = select(InterlinearWord).where(InterlinearWord.original == tok).limit(1)
+        res = await db.execute(stmt)
+        match_word = res.scalars().first()
+
+        # Fuzzy match without diacritics/vowel points if exact match missed
+        if not match_word:
+            stripped = _strip_marks(tok)
+            if stripped:
+                stmt = (
+                    select(InterlinearWord)
+                    .where(InterlinearWord.original.ilike(f"%{stripped}%"))
+                    .limit(1)
+                )
+                res = await db.execute(stmt)
+                match_word = res.scalars().first()
+
+        if match_word:
+            d = _word_to_dict(match_word)
+            d["input"] = raw_tok
+            translated.append(d)
+        else:
+            translated.append({
+                "input": raw_tok,
+                "original": tok,
+                "translit": None,
+                "strongs": None,
+                "grammar_code": None,
+                "grammar_en": None,
+                "gloss_en": None,
+                "gloss_af": None,
+                "gloss_de": None,
+                "gloss_fr": None,
+                "gloss_nl": None,
+                "direction": "rtl" if any("\u0590" <= c <= "\u05FF" for c in tok) else "ltr",
+            })
+
+    return {
+        "input": raw_text,
+        "count": len(translated),
+        "literal_en": _assemble_literal_en(translated),
+        "attribution": "STEPBible.org / Tyndale House Cambridge — CC BY 4.0",
+        "tokens": translated,
+    }
+
+
 def _get_book_num(book: str) -> int:
     n = book.lower().strip()
     num = _BOOK_NUM.get(n)
@@ -70,6 +191,24 @@ async def check_availability(db: AsyncSession = Depends(get_db)):
         "total_words": ot + nt,
         "attribution": "STEPBible.org / Tyndale House Cambridge — CC BY 4.0",
     }
+
+
+@router.post("/translate")
+async def translate_post(
+    payload: TranslateRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Translate Greek, Hebrew, or Strong's codes word-by-word into English."""
+    return await _translate_text_impl(payload.text, db)
+
+
+@router.get("/translate")
+async def translate_get(
+    text: str = Query(..., min_length=1, description="Greek, Hebrew, or Strong's text to translate"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Translate Greek, Hebrew, or Strong's codes word-by-word into English."""
+    return await _translate_text_impl(text, db)
 
 
 @router.get("/{book}/{chapter}/{verse}")
@@ -103,21 +242,23 @@ async def get_verse(
             status_code=404,
             detail=(
                 f"No interlinear data for {book} {chapter}:{verse}. "
-                f"Run: docker exec bible-backend python -m app.scripts.seed_interlinear"
+                f"Run: docker exec morelikejesus-backend python -m app.scripts.seed_interlinear"
             ),
         )
 
+    word_dicts = [_word_to_dict(w) for w in words]
     testament = words[0].testament if words else "OT"
     book_name = _BOOK_NUM_TO_NAME.get(book_num, book)
     return {
-        "book":      book_name,
-        "chapter":   chapter,
-        "verse":     verse,
-        "testament": testament,
-        "direction": "rtl" if testament == "OT" else "ltr",
-        "script":    "Hebrew" if testament == "OT" else "Greek",
+        "book":       book_name,
+        "chapter":    chapter,
+        "verse":      verse,
+        "testament":  testament,
+        "direction":  "rtl" if testament == "OT" else "ltr",
+        "script":     "Hebrew" if testament == "OT" else "Greek",
+        "literal_en": _assemble_literal_en(word_dicts),
         "attribution": "STEPBible.org / Tyndale House Cambridge — CC BY 4.0",
-        "words": [_word_to_dict(w) for w in words],
+        "words":      word_dicts,
     }
 
 
@@ -147,7 +288,7 @@ async def get_chapter(
             status_code=404,
             detail=(
                 f"No interlinear data for {book} {chapter}. "
-                "Run: docker exec bible-backend python -m app.scripts.seed_interlinear"
+                "Run: docker exec morelikejesus-backend python -m app.scripts.seed_interlinear"
             ),
         )
 
@@ -167,7 +308,7 @@ async def get_chapter(
         "script":    "Hebrew" if testament == "OT" else "Greek",
         "attribution": "STEPBible.org / Tyndale House Cambridge — CC BY 4.0",
         "verses": [
-            {"verse": v, "words": ws}
+            {"verse": v, "literal_en": _assemble_literal_en(ws), "words": ws}
             for v, ws in sorted(by_verse.items())
         ],
     }

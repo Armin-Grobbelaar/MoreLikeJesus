@@ -2,7 +2,7 @@
 set -e
 
 echo "╔══════════════════════════════════════╗"
-echo "║   Verbum Backend — Starting up       ║"
+echo "║  MoreLikeJesus Backend — Starting up ║"
 echo "╚══════════════════════════════════════╝"
 
 # 1. Create database tables

@@ -47,7 +47,7 @@ export function Sidebar() {
     <aside className="sidebar">
       <div className="sidebar-logo">
         <div className="logo-icon">✝</div>
-        <h1>Verbum</h1>
+        <h1>MoreLikeJesus</h1>
       </div>
 
       <nav className="sidebar-nav">

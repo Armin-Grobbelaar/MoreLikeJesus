@@ -1,5 +1,5 @@
 /**
- * Smoke tests for the Verbum Bible App frontend.
+ * Smoke tests for the MoreLikeJesus Bible App frontend.
  * These run in Jest/jsdom and don't require a live server.
  */
 

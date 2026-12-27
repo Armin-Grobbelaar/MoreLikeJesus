@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import Column, String, Integer, Text, DateTime, Date, SmallInteger
+from sqlalchemy import Column, String, Integer, Text, DateTime, Date, SmallInteger, UniqueConstraint, Index
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
@@ -65,6 +65,22 @@ class ESVCache(Base):
     cached_at = Column(DateTime, default=datetime.utcnow)
 
 
+class BibleText(Base):
+    """Verse-level Bible text for local PostgreSQL translations."""
+    __tablename__ = "bible_text"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    translation_code = Column(String(30), nullable=False)
+    book_number = Column(Integer, nullable=False)
+    chapter = Column(Integer, nullable=False)
+    verse = Column(Integer, nullable=False)
+    text = Column(Text, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("translation_code", "book_number", "chapter", "verse", name="uq_bible_text_ref"),
+        Index("ix_bible_text_lookup", "translation_code", "book_number", "chapter"),
+    )
+
+
 class InterlinearWord(Base):
     """One row per original-language word from STEPBible TAHOT/TAGNT (CC BY 4.0)."""
     __tablename__ = "interlinear_word"
@@ -85,6 +101,12 @@ class InterlinearWord(Base):
     gloss_fr = Column(Text, nullable=True)
     gloss_nl = Column(Text, nullable=True)
     lemma = Column(Text, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint("testament", "book_number", "chapter", "verse", "word_num", name="uq_interlinear_word_ref"),
+        Index("ix_interlinear_ref", "book_number", "chapter", "verse"),
+        Index("ix_interlinear_strongs", "strongs"),
+    )
 
 
 async def get_db():

@@ -37,7 +37,7 @@ log = logging.getLogger("seed_bibles")
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://postgres:changeme@postgres_container:5432/bible_app",
+    "postgresql+asyncpg://postgres:changeme@postgres:5432/bible_app",
 )
 # asyncpg uses postgresql:// not postgresql+asyncpg://
 PG_DSN = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
@@ -292,7 +292,7 @@ async def seed_translation(
 
 async def main():
     log.info("=" * 60)
-    log.info("Verbum Bible Seeder — starting")
+    log.info("MoreLikeJesus Bible Seeder — starting")
     log.info("=" * 60)
 
     await wait_for_postgres(PG_DSN)
@@ -318,7 +318,7 @@ async def main():
     async with httpx.AsyncClient(
         follow_redirects=True,
         limits=limits,
-        headers={"User-Agent": "Verbum-Bible-App/1.0"},
+        headers={"User-Agent": "MoreLikeJesus/1.0"},
     ) as client:
         for code, filename, display, _lang, _dir in todo:
             await seed_translation(pool, code, filename, display, client)

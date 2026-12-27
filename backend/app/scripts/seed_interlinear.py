@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 seed_interlinear.py — Downloads and imports STEPBible TAHOT (Hebrew OT) and TAGNT (Greek NT)
-into the interlinear_word MariaDB table.
+into the interlinear_word PostgreSQL table.
 
 Data source: STEPBible-Data by Tyndale House Cambridge
 License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
@@ -32,7 +32,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://postgres:changeme@postgres_container:5432/bible_app",
+    "postgresql+asyncpg://postgres:changeme@postgres:5432/bible_app",
 )
 PG_DSN = DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
 

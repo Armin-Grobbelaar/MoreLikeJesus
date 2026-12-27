@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: morelikejesus-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: bible_app
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bible_app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  morelikejesus-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: morelikejesus-backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:${POSTGRES_PASSWORD:-changeme}@postgres:5432/bible_app
+      ESV_API_KEY: ${ESV_API_KEY:-}
+      SECRET_KEY: ${SECRET_KEY:-changeme}
+    ports:
+      - "8100:8100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  morelikejesus-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: morelikejesus-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://morelikejesus-backend:8100
+      NEXT_PUBLIC_API_URL_BROWSER: ${NEXT_PUBLIC_API_URL_BROWSER:-http://localhost:8100}
+    ports:
+      - "3110:3000"
+    depends_on:
+      - morelikejesus-backend
+    restart: unless-stopped
+
+volumes:
+  pgdata:

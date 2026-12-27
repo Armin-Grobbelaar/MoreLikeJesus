@@ -13,8 +13,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Verbum Bible API",
-    description="Self-hosted Bible reading backend — notes, highlights, bookmarks, reading plans, multi-translation passages.",
+    title="MoreLikeJesus Bible API",
+    description="Self-hosted PostgreSQL Bible reading & Greek/Hebrew interlinear study backend.",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -37,7 +37,7 @@ app.include_router(interlinear.router, prefix="/api/v1")
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "verbum-backend"}
+    return {"status": "ok", "service": "morelikejesus-backend"}
 
 
 @app.get("/api/v1/info")

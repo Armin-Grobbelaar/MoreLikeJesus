@@ -2,8 +2,8 @@ pipeline {
     agent any
 
     environment {
-        GITHUB_REPO      = 'Armin-Grobbelaar/verbum-bible-app'
-        COMPOSE_FILE     = '/home/armin/docker/bible/docker-compose.yml'
+        GITHUB_REPO      = 'Armin-Grobbelaar/MoreLikeJesus'
+        COMPOSE_FILE     = 'docker-compose.yml'
         BACKEND_DIR      = 'backend'
         FRONTEND_DIR     = 'frontend'
         // Jenkins credential IDs (configure in Jenkins > Credentials)
@@ -107,7 +107,7 @@ pipeline {
             when { branch 'main' }
             steps {
                 echo '🐳 Building Docker images...'
-                sh 'docker compose -f ${COMPOSE_FILE} build bible-backend bible-frontend'
+                sh 'docker compose -f ${COMPOSE_FILE} build morelikejesus-backend morelikejesus-frontend'
             }
         }
 
@@ -117,7 +117,7 @@ pipeline {
                 echo '🚀 Deploying to local Docker...'
                 sh '''
                     docker compose -f ${COMPOSE_FILE} up -d --no-deps \
-                        bible-backend bible-frontend
+                        morelikejesus-backend morelikejesus-frontend
                     echo "Waiting for backend to be ready..."
                     for i in $(seq 1 12); do
                         if curl -sf http://localhost:8100/health > /dev/null; then

@@ -7,15 +7,16 @@ import { ChevronLeft, ChevronRight, BookOpen, Languages, Info, ExternalLink } fr
 import { api } from '@/lib/api';
 
 const GLOSS_LANGS = [
-  { code: 'af', label: 'Afrikaans', flag: '🇿🇦' },
-  { code: 'en', label: 'English',   flag: '🇬🇧' },
-  { code: 'de', label: 'Duits',     flag: '🇩🇪' },
-  { code: 'fr', label: 'Frans',     flag: '🇫🇷' },
-  { code: 'nl', label: 'Nederlands',flag: '🇳🇱' },
+  { code: 'en', label: 'English',    flag: '🇬🇧' },
+  { code: 'af', label: 'Afrikaans',  flag: '🇿🇦' },
+  { code: 'de', label: 'Duits',      flag: '🇩🇪' },
+  { code: 'fr', label: 'Frans',      flag: '🇫🇷' },
+  { code: 'nl', label: 'Nederlands', flag: '🇳🇱' },
 ];
 
 interface Verse {
   verse: number;
+  literal_en?: string;
   words: Word[];
 }
 
@@ -44,7 +45,7 @@ export default function InterlinearPage() {
   const [data,         setData]         = useState<ChapterData | null>(null);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState<string | null>(null);
-  const [glossLang,    setGlossLang]    = useState('af');
+  const [glossLang,    setGlossLang]    = useState('en');
   const [books,        setBooks]        = useState<any[]>([]);
   const [strPanel,     setStrPanel]     = useState<StrongsPanel | null>(null);
   const [strLoading,   setStrLoading]   = useState(false);
@@ -201,7 +202,7 @@ export default function InterlinearPage() {
                   display: 'block', background: 'var(--bg-3)', padding: '10px 14px',
                   borderRadius: 8, fontSize: '0.8rem', color: 'var(--accent)',
                 }}>
-                  docker exec bible-backend python -m app.scripts.seed_interlinear
+                  docker exec morelikejesus-backend python -m app.scripts.seed_interlinear
                 </code>
                 <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 12 }}>
                   Data: STEPBible-Data CC BY 4.0 — Tyndale House Cambridge
@@ -252,6 +253,23 @@ export default function InterlinearPage() {
                         />
                       ))}
                     </div>
+                    {v.literal_en && (
+                      <div style={{
+                        marginTop: 10,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: 'var(--bg-glass)',
+                        border: '1px solid var(--border)',
+                        fontSize: '0.84rem',
+                        color: 'var(--text-secondary)',
+                        lineHeight: 1.5,
+                      }}>
+                        <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--accent)', marginRight: 8, textTransform: 'uppercase' }}>
+                          Literal EN:
+                        </span>
+                        {v.literal_en}
+                      </div>
+                    )}
                   </div>
                 ))}
 

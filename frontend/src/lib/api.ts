@@ -70,4 +70,15 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ book, chapter, plan_id: 'chronological' }),
     }),
+
+  getInterlinearAvailability: () => apiFetch('/api/v1/interlinear/availability'),
+  getInterlinearChapter: (book: string, chapter: number) =>
+    apiFetch(`/api/v1/interlinear/${encodeURIComponent(book)}/${chapter}`),
+  getInterlinearStrongs: (code: string) =>
+    apiFetch(`/api/v1/interlinear/strongs/${encodeURIComponent(code)}`),
+  translateOriginal: (text: string) =>
+    apiFetch('/api/v1/interlinear/translate', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
 };
