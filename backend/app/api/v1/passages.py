@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from typing import Optional
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.models.database import get_db
+from app.models.database import AsyncSessionLocal, get_db
 from app.services.bible_aggregator import get_passage, search_passage
 from app.services.bible_data import BOOKS, TRANSLATIONS, TRANSLATION_MAP
 
@@ -244,7 +244,8 @@ async def get_parallel(
 
     async def fetch(t: str):
         try:
-            data = await get_passage(book, chapter, t, db)
+            async with AsyncSessionLocal() as session:
+                data = await get_passage(book, chapter, t, session)
             data["translation"] = t
             meta = TRANSLATION_MAP.get(t, {})
             data["direction"] = meta.get("direction", "ltr")

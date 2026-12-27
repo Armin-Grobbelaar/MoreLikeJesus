@@ -117,9 +117,8 @@ TRANSLATIONS = [
     # ── English — ESV (online API, cached locally) ───────────────────────────
     {"id": "ESV",    "name": "English Standard Version",         "source": "esv-api",    "language": "en", "language_name": "English",         "offline": False, "direction": "ltr",
      "copyright": "ESV® Bible © 2001 Crossway. All rights reserved."},
-    # ── Afrikaans (SWORD AFR1953 — optional import, non-commercial only) ─────
-    {"id": "AFR1953","name": "Afrikaans Bybel 1933/1953",        "source": "local-db",   "language": "af", "language_name": "Afrikaans",        "offline": True,  "direction": "ltr",
-     "note": "Run: docker exec morelikejesus-backend python -m app.scripts.import_sword_afr"},
+    # ── Afrikaans (seeded into PostgreSQL) ────────────────────────────────────
+    {"id": "AFR1953","name": "Afrikaans Bybel 1933/1953",        "source": "local-db",   "language": "af", "language_name": "Afrikaans",        "offline": True,  "direction": "ltr"},
     # ── Hebrew ───────────────────────────────────────────────────────────────
     {"id": "HebModern","name": "Modern Hebrew Bible (עברית)",    "source": "local-db",   "language": "he", "language_name": "Hebrew",           "offline": True,  "direction": "rtl"},
     # ── Greek ────────────────────────────────────────────────────────────────

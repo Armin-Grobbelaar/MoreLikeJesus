@@ -290,6 +290,50 @@ async def seed_translation(
     log.info("  ✓ %s — %d verses in %.1fs", display, len(rows), elapsed)
 
 
+AFRIKAANS_JSON_URL = (
+    "https://raw.githubusercontent.com/godlytalias/Bible-Database/master/Afrikaans/bible.json"
+)
+
+
+async def seed_afrikaans(pool: asyncpg.Pool, client: httpx.AsyncClient):
+    """Seed AFR1953 (Afrikaans 1933/1953) from godlytalias/Bible-Database JSON."""
+    if await is_seeded(pool, "AFR1953"):
+        log.info("  ✓ AFR1953 already seeded — skipping")
+        return
+
+    log.info("  ↓ Downloading Afrikaans Bybel 1933/1953 (%s)…", AFRIKAANS_JSON_URL)
+    try:
+        resp = await client.get(AFRIKAANS_JSON_URL, timeout=120.0)
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception as e:
+        log.error("  ✗ Failed to download AFR1953: %s", e)
+        return
+
+    books = data.get("Book", []) if isinstance(data, dict) else []
+    rows = []
+    for b_idx, book_obj in enumerate(books, start=1):
+        for c_idx, chap_obj in enumerate(book_obj.get("Chapter", []), start=1):
+            for v_idx, verse_obj in enumerate(chap_obj.get("Verse", []), start=1):
+                txt = (verse_obj.get("Verse") or "").strip()
+                if txt.endswith('"') and not txt.startswith('"'):
+                    txt = txt[:-1].strip()
+                if txt:
+                    rows.append(("AFR1953", b_idx, c_idx, v_idx, txt))
+
+    if not rows:
+        log.error("  ✗ No rows parsed for AFR1953")
+        return
+
+    async with pool.acquire() as conn:
+        await conn.copy_records_to_table(
+            "bible_text",
+            records=rows,
+            columns=["translation_code", "book_number", "chapter", "verse", "text"],
+        )
+    log.info("  ✓ Afrikaans Bybel 1933/1953 — %d verses seeded", len(rows))
+
+
 async def main():
     log.info("=" * 60)
     log.info("MoreLikeJesus Bible Seeder — starting")
@@ -307,12 +351,13 @@ async def main():
         if not await is_seeded(pool, t[0]):
             todo.append(t)
 
-    if not todo:
+    afr_missing = not await is_seeded(pool, "AFR1953")
+    if not todo and not afr_missing:
         log.info("All translations already seeded — nothing to do.")
         await pool.close()
         return
 
-    log.info("Translations to seed: %d", len(todo))
+    log.info("Translations to seed: %d", len(todo) + (1 if afr_missing else 0))
 
     limits = httpx.Limits(max_connections=4, max_keepalive_connections=2)
     async with httpx.AsyncClient(
@@ -322,6 +367,8 @@ async def main():
     ) as client:
         for code, filename, display, _lang, _dir in todo:
             await seed_translation(pool, code, filename, display, client)
+        if afr_missing:
+            await seed_afrikaans(pool, client)
 
     await pool.close()
     log.info("=" * 60)
