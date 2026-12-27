@@ -92,7 +92,7 @@ class InterlinearWord(Base):
     word_num = Column(SmallInteger, nullable=False)
     original = Column(Text, nullable=False)
     translit = Column(Text, nullable=True)
-    strongs = Column(String(12), nullable=True)
+    strongs = Column(String(64), nullable=True)
     grammar_code = Column(Text, nullable=True)
     grammar_en = Column(Text, nullable=True)
     gloss_en = Column(Text, nullable=True)

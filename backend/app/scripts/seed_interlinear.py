@@ -149,9 +149,13 @@ def parse_stepbible_file(content: str, testament: str, test_mode: bool = False) 
         if root_match:
             strongs_primary = root_match.group(1)
         else:
-            # Fall back to first code, strip curly braces
-            raw = strongs.split()[0] if strongs else ""
-            strongs_primary = re.sub(r'[{}]', '', raw)
+            # Fall back to first Strong's code (e.g. G3056, H430)
+            code_match = re.search(r'([HG]\d+[A-Za-z]?)', strongs)
+            if code_match:
+                strongs_primary = code_match.group(1)
+            else:
+                raw = strongs.split()[0] if strongs else ""
+                strongs_primary = re.sub(r'[{}]', '', raw)[:64]
 
         # Clean up gloss — remove <angle> and [square] brackets
         gloss_en = re.sub(r'[<>\[\]\\]', '', gloss_en).strip() if gloss_en else ""
@@ -214,7 +218,7 @@ async def create_table(pool: asyncpg.Pool) -> None:
                 word_num    SMALLINT     NOT NULL,
                 original    TEXT         NOT NULL,
                 translit    TEXT,
-                strongs     VARCHAR(12),
+                strongs     VARCHAR(64),
                 grammar_code TEXT,
                 grammar_en  TEXT,
                 gloss_en    TEXT,
@@ -225,6 +229,10 @@ async def create_table(pool: asyncpg.Pool) -> None:
                 lemma       TEXT,
                 UNIQUE (testament, book_number, chapter, verse, word_num)
             )
+        """)
+        await conn.execute("""
+            ALTER TABLE interlinear_word
+                ALTER COLUMN strongs TYPE VARCHAR(64)
         """)
         await conn.execute("""
             CREATE INDEX IF NOT EXISTS ix_interlinear_ref
