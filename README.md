@@ -33,7 +33,7 @@ A personal Bible study application with a Greek/Hebrew-to-English interlinear vi
 git clone https://github.com/Armin-Grobbelaar/MoreLikeJesus.git
 cd MoreLikeJesus
 
-# Start PostgreSQL, backend, and frontend (backend seeds automatically on first run)
+# Start backend and frontend using the existing postgres_container (on external `postgres` network)
 docker compose up -d
 
 # Watch seeding progress
