@@ -4,7 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { api, Translation } from '@/lib/api';
-import { ChevronLeft, ChevronRight, Bookmark, StickyNote, X, Check, Globe } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Bookmark, StickyNote, X, Check, Globe, BookOpen } from 'lucide-react';
 
 const COLORS = ['yellow', 'green', 'blue', 'pink', 'purple', 'orange'];
 
@@ -27,6 +27,9 @@ export default function ReaderPage() {
   const [books,       setBooks]       = useState<any[]>([]);
   const [loading,     setLoading]     = useState(false);
   const [showPicker,  setShowPicker]  = useState(false);
+  const [showBookNav, setShowBookNav] = useState(false);
+  const [bookSearch,  setBookSearch]  = useState('');
+  const [navBook,     setNavBook]     = useState<string>(bookName);
   const [verseCtx,    setVerseCtx]    = useState<VerseCtx | null>(null);
   const [noteModal,   setNoteModal]   = useState<NoteModal | null>(null);
   const [noteContent, setNoteContent] = useState('');
@@ -69,11 +72,21 @@ export default function ReaderPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookName, chapterNum, selectedTrans.join(',')]);
 
-  const maxChapters = books.find(b => b.name === bookName)?.chapters ?? 150;
+  const currentBookIdx = books.findIndex(b => b.name === bookName);
+  const maxChapters = books[currentBookIdx]?.chapters ?? 150;
   const navigate = (dir: number) => {
     const next = chapterNum + dir;
-    if (next < 1 || next > maxChapters) return;
-    router.push(`/read/${encodeURIComponent(bookName)}/${next}`);
+    if (next >= 1 && next <= maxChapters) {
+      router.push(`/read/${encodeURIComponent(bookName)}/${next}`);
+      return;
+    }
+    if (dir > 0 && currentBookIdx >= 0 && currentBookIdx < books.length - 1) {
+      const nextBook = books[currentBookIdx + 1];
+      router.push(`/read/${encodeURIComponent(nextBook.name)}/1`);
+    } else if (dir < 0 && currentBookIdx > 0) {
+      const prevBook = books[currentBookIdx - 1];
+      router.push(`/read/${encodeURIComponent(prevBook.name)}/${prevBook.chapters}`);
+    }
   };
 
   const handleVerseClick = (e: React.MouseEvent, verse: number) => {
@@ -122,20 +135,42 @@ export default function ReaderPage() {
   const colCount = Math.min(selectedTrans.length, 4);
 
   return (
-    <div className="app-shell" onClick={() => { setVerseCtx(null); setShowPicker(false); }}>
+    <div className="app-shell" onClick={() => { setVerseCtx(null); setShowPicker(false); setShowBookNav(false); }}>
       <Sidebar />
       <main className="main-content">
 
         {/* ── Header ─────────────────────────────────────────────────── */}
         <div className="page-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button className="btn btn-ghost btn-icon" onClick={() => navigate(-1)} disabled={chapterNum <= 1}>
+            <button
+              className="btn btn-ghost btn-icon"
+              onClick={() => navigate(-1)}
+              disabled={currentBookIdx <= 0 && chapterNum <= 1}
+              title="Previous chapter"
+            >
               <ChevronLeft size={15} />
             </button>
-            <div>
-              <h1 className="page-title">{bookName} {chapterNum}</h1>
-            </div>
-            <button className="btn btn-ghost btn-icon" onClick={() => navigate(1)} disabled={chapterNum >= maxChapters}>
+            <button
+              className="btn btn-ghost"
+              onClick={e => {
+                e.stopPropagation();
+                setNavBook(bookName);
+                setShowPicker(false);
+                setShowBookNav(v => !v);
+              }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px' }}
+              title="Choose book & chapter"
+            >
+              <BookOpen size={15} style={{ color: 'var(--accent)' }} />
+              <span className="page-title" style={{ margin: 0 }}>{bookName} {chapterNum}</span>
+              <ChevronDown size={14} style={{ color: 'var(--text-muted)' }} />
+            </button>
+            <button
+              className="btn btn-ghost btn-icon"
+              onClick={() => navigate(1)}
+              disabled={currentBookIdx === books.length - 1 && chapterNum >= maxChapters}
+              title="Next chapter"
+            >
               <ChevronRight size={15} />
             </button>
           </div>
@@ -144,7 +179,7 @@ export default function ReaderPage() {
             <button
               className="btn btn-ghost"
               style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-              onClick={e => { e.stopPropagation(); setShowPicker(v => !v); }}
+              onClick={e => { e.stopPropagation(); setShowBookNav(false); setShowPicker(v => !v); }}
             >
               <Globe size={13} />
               Translations&nbsp;
@@ -158,6 +193,87 @@ export default function ReaderPage() {
             </button>
           </div>
         </div>
+
+        {/* ── Book & Chapter Navigator ───────────────────────────────── */}
+        {showBookNav && books.length > 0 && (
+          <div
+            style={{ padding: '14px 28px 16px', borderBottom: '1px solid var(--border)', background: 'var(--bg-2)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <BookOpen size={14} style={{ color: 'var(--accent)' }} />
+                <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>Jump to Book &amp; Chapter</span>
+                <input
+                  value={bookSearch}
+                  onChange={e => setBookSearch(e.target.value)}
+                  placeholder="Filter books (e.g. Psalms, John, Romans)…"
+                  style={{
+                    background: 'var(--bg-3)', border: '1px solid var(--border)',
+                    borderRadius: 8, color: 'var(--text-primary)', padding: '5px 10px',
+                    fontSize: '0.8rem', outline: 'none', width: 240, fontFamily: 'inherit',
+                  }}
+                />
+              </div>
+              <button className="btn btn-ghost btn-icon" onClick={() => setShowBookNav(false)} style={{ width: 28, height: 28 }}>
+                <X size={13} />
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16, maxHeight: 340 }}>
+              {/* Books list */}
+              <div style={{ overflowY: 'auto', paddingRight: 6, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {(['OT', 'NT'] as const).map(testament => {
+                  const list = books.filter(b =>
+                    b.testament === testament &&
+                    (!bookSearch.trim() || b.name.toLowerCase().includes(bookSearch.toLowerCase()) || b.abbrev.toLowerCase().includes(bookSearch.toLowerCase()))
+                  );
+                  if (list.length === 0) return null;
+                  return (
+                    <div key={testament}>
+                      <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
+                        {testament === 'OT' ? 'Old Testament (39)' : 'New Testament (27)'}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                        {list.map(b => (
+                          <button
+                            key={b.id}
+                            className={`trans-tag ${navBook === b.name ? 'selected' : ''}`}
+                            onClick={() => setNavBook(b.name)}
+                          >
+                            {b.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Chapters grid for selected book */}
+              <div style={{ borderLeft: '1px solid var(--border)', paddingLeft: 14, overflowY: 'auto' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--accent)', marginBottom: 8 }}>
+                  {navBook} — Chapters
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(38px, 1fr))', gap: 5 }}>
+                  {Array.from({ length: books.find(b => b.name === navBook)?.chapters ?? 1 }, (_, i) => i + 1).map(ch => (
+                    <button
+                      key={ch}
+                      className={`trans-tag ${navBook === bookName && ch === chapterNum ? 'selected' : ''}`}
+                      style={{ textAlign: 'center', padding: '5px 0' }}
+                      onClick={() => {
+                        setShowBookNav(false);
+                        router.push(`/read/${encodeURIComponent(navBook)}/${ch}`);
+                      }}
+                    >
+                      {ch}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* ── Language / Translation Picker ──────────────────────────── */}
         {showPicker && allTranslations.length > 0 && (

@@ -9,6 +9,8 @@ export interface Translation {
   language_name: string;
   direction: string;
   offline: boolean;
+  available?: boolean;
+  verse_count?: number;
   note?: string;
   copyright?: string;
 }
@@ -29,12 +31,14 @@ const LANGUAGE_ORDER = [
 
 export function LanguagePicker({ translations, selected, maxSelect = 4, onClose, onChange }: Props) {
   const [search, setSearch] = useState('');
+  const [showUnseeded, setShowUnseeded] = useState(false);
 
   const grouped = useMemo(() => {
     const q = search.toLowerCase();
-    const filtered = translations.filter(
-      t => !q || t.name.toLowerCase().includes(q) || t.language_name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q)
-    );
+    const filtered = translations.filter(t => {
+      if (!showUnseeded && t.available === false) return false;
+      return !q || t.name.toLowerCase().includes(q) || t.language_name.toLowerCase().includes(q) || t.id.toLowerCase().includes(q);
+    });
     const map = new Map<string, Translation[]>();
     filtered.forEach(t => {
       const g = t.language_name || 'Other';
@@ -46,7 +50,7 @@ export function LanguagePicker({ translations, selected, maxSelect = 4, onClose,
     LANGUAGE_ORDER.forEach(lang => { if (map.has(lang)) sorted.set(lang, map.get(lang)!); });
     map.forEach((v, k) => { if (!sorted.has(k)) sorted.set(k, v); });
     return sorted;
-  }, [translations, search]);
+  }, [translations, search, showUnseeded]);
 
   const toggle = (id: string) => {
     if (selected.includes(id)) {
@@ -73,6 +77,10 @@ export function LanguagePicker({ translations, selected, maxSelect = 4, onClose,
           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', background: 'var(--bg-3)', padding: '2px 8px', borderRadius: 20 }}>
             {selected.length}/{maxSelect}
           </span>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.72rem', color: 'var(--text-muted)', cursor: 'pointer', marginLeft: 8 }}>
+            <input type="checkbox" checked={showUnseeded} onChange={e => setShowUnseeded(e.target.checked)} />
+            Show unseeded / external
+          </label>
         </div>
         <button className="btn btn-ghost btn-icon" onClick={onClose} style={{ width: 28, height: 28 }}>
           <X size={13} />

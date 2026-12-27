@@ -9,9 +9,9 @@ import { api } from '@/lib/api';
 const GLOSS_LANGS = [
   { code: 'en', label: 'English',    flag: '🇬🇧' },
   { code: 'af', label: 'Afrikaans',  flag: '🇿🇦' },
-  { code: 'de', label: 'Duits',      flag: '🇩🇪' },
-  { code: 'fr', label: 'Frans',      flag: '🇫🇷' },
-  { code: 'nl', label: 'Nederlands', flag: '🇳🇱' },
+  { code: 'de', label: 'German',     flag: '🇩🇪' },
+  { code: 'fr', label: 'French',     flag: '🇫🇷' },
+  { code: 'nl', label: 'Dutch',      flag: '🇳🇱' },
 ];
 
 interface Verse {
@@ -124,7 +124,7 @@ export default function InterlinearPage() {
                 )}
               </h1>
               <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                Woord-vir-Woord Interlineêr / Word-for-Word Interlinear
+                Word-for-Word Interlinear
               </p>
             </div>
             <button className="btn btn-ghost btn-icon" onClick={() => navigate(1)} disabled={chapterNum >= maxChapters}>
@@ -159,7 +159,7 @@ export default function InterlinearPage() {
               style={{ fontSize: '0.8rem', gap: 5 }}
               onClick={() => router.push(`/read/${encodeURIComponent(bookName)}/${chapterNum}`)}
             >
-              <ExternalLink size={12} /> Leser
+              <ExternalLink size={12} /> Reader
             </button>
           </div>
         </div>
@@ -191,11 +191,11 @@ export default function InterlinearPage() {
                 borderRadius: 12, padding: 24, maxWidth: 560,
               }}>
                 <h3 style={{ color: '#ef4444', marginBottom: 10, fontFamily: '"Lora", serif' }}>
-                  ⚠ Interlineêre data nie beskikbaar nie
+                  ⚠ Interlinear data not available
                 </h3>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: 16 }}>
                   {error.includes('404')
-                    ? 'Die interlineêre data is nog nie gelaai nie. Voer die volgende opdrag uit:'
+                    ? 'The interlinear data has not been seeded yet. Run:'
                     : error}
                 </p>
                 <code style={{
@@ -218,7 +218,7 @@ export default function InterlinearPage() {
                     className={`trans-tag ${!verseFilter ? 'selected' : ''}`}
                     onClick={() => setVerseFilter(null)}
                   >
-                    Alles / All
+                    All
                   </button>
                   {data.verses.map(v => (
                     <button
@@ -300,7 +300,7 @@ export default function InterlinearPage() {
                     color: 'var(--accent)',
                   }}>{strPanel.code}</span>
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginLeft: 8 }}>
-                    {strPanel.count} voorkoms / occurrences
+                    {strPanel.count} occurrences
                   </span>
                 </div>
                 <button className="btn btn-ghost btn-icon" onClick={() => setStrPanel(null)} style={{ width: 26, height: 26 }}>
@@ -319,7 +319,7 @@ export default function InterlinearPage() {
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                         <span style={{ color: 'var(--accent)', fontWeight: 600, fontSize: '0.72rem' }}>
-                          Boek {w.book_number} {w.chapter}:{w.verse}
+                          {books.find((b: any) => b.id === w.book_number)?.name ?? `Book ${w.book_number}`} {w.chapter}:{w.verse}
                         </span>
                         <span style={{ color: 'var(--text-muted)', fontSize: '0.68rem' }}>
                           #{w.word_num}
@@ -342,7 +342,7 @@ export default function InterlinearPage() {
                   ))}
                   {strPanel.count > 50 && (
                     <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                      +{strPanel.count - 50} meer voorkoms…
+                      +{strPanel.count - 50} more occurrences…
                     </p>
                   )}
                 </div>

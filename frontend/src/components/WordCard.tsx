@@ -32,7 +32,7 @@ const LANG_FLAGS: Record<string, string> = {
   af: '🇿🇦', de: '🇩🇪', fr: '🇫🇷', nl: '🇳🇱', en: '🇬🇧',
 };
 const LANG_NAMES: Record<string, string> = {
-  af: 'Afrikaans', de: 'Duits', fr: 'Frans', nl: 'Nederlands', en: 'Engels',
+  af: 'Afrikaans', de: 'German', fr: 'French', nl: 'Dutch', en: 'English',
 };
 
 function getGloss(word: Word, lang: string): string | null {
@@ -117,7 +117,7 @@ export function WordCard({ word, isHebrew, activeGlossLang, onStrongsClick }: Pr
           {/* Morphology */}
           {word.grammar_en && (
             <div className="word-card__popup-section">
-              <span className="word-card__popup-label">Morfologie / Morphology</span>
+              <span className="word-card__popup-label">Morphology</span>
               <span className="word-card__popup-value">{word.grammar_en}</span>
             </div>
           )}

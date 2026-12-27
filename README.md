@@ -65,6 +65,24 @@ cd frontend
 npm install && npm run lint
 ```
 
+## Integration API Endpoints
+
+- `GET /api/v1/passages/verse-of-the-day?language=en&translation=KJV` — Deterministic Verse of the Day
+- `GET /api/v1/passages/verse?book=John&chapter=3&verse=16&language=en&translation=KJV` — Single verse with explicit language & translation
+- `GET /api/v1/passages/chapter?book=John&chapter=3&language=en&translation=KJV` — Full chapter with explicit language & translation
+- `GET /api/v1/passages/translations?available_only=true` — Seeded translations with verse counts
+- `POST /api/v1/interlinear/translate` — Word-by-word Greek / Hebrew / Strong's → English translator
+
+## MCP Server (AI Agents)
+
+MoreLikeJesus includes a Model Context Protocol (MCP) server exposing `get_verse`, `get_chapter`, `get_verse_of_the_day`, `search_bible`, `list_translations`, `list_books`, `get_interlinear_verse`, `translate_greek_hebrew`, and `lookup_strongs`:
+
+- **Streamable HTTP**: `http://localhost:8100/mcp`
+- **Stdio (via Docker)**:
+  ```bash
+  docker exec -i morelikejesus-backend python -m app.mcp_server
+  ```
+
 ## Data Sources
 
 - **Bible translations**: [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases) (Public Domain)

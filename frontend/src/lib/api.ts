@@ -5,6 +5,8 @@ export interface Translation {
   language_name: string;
   direction: 'ltr' | 'rtl';
   offline: boolean;
+  available?: boolean;
+  verse_count?: number;
   note?: string;
   copyright?: string;
 }

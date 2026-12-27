@@ -6,13 +6,13 @@ import { BookOpen, ChevronRight, Languages } from 'lucide-react';
 import { api } from '@/lib/api';
 
 const FEATURED = [
-  { book: 'Genesis', chapter: 1, label: 'Gen 1 — Die Skepping (Hebreeus)', testament: 'OT' },
-  { book: 'Psalms',  chapter: 23, label: 'Ps 23 — Die Here is my Herder (Hebreeus)', testament: 'OT' },
-  { book: 'Isaiah',  chapter: 53, label: 'Jes 53 — Lydende Kneg (Hebreeus)', testament: 'OT' },
-  { book: 'John',    chapter: 1,  label: 'Joh 1 — Die Woord was God (Grieks)', testament: 'NT' },
-  { book: 'John',    chapter: 3,  label: 'Joh 3 — Want so lief het God (Grieks)', testament: 'NT' },
-  { book: 'Romans',  chapter: 8,  label: 'Rom 8 — Geen veroordeling (Grieks)', testament: 'NT' },
-  { book: 'Matthew', chapter: 5,  label: 'Mat 5 — Bergpredikasie (Grieks)', testament: 'NT' },
+  { book: 'Genesis', chapter: 1, label: 'Gen 1 — The Creation (Hebrew)', testament: 'OT' },
+  { book: 'Psalms',  chapter: 23, label: 'Ps 23 — The Lord Is My Shepherd (Hebrew)', testament: 'OT' },
+  { book: 'Isaiah',  chapter: 53, label: 'Isa 53 — The Suffering Servant (Hebrew)', testament: 'OT' },
+  { book: 'John',    chapter: 1,  label: 'John 1 — The Word Was God (Greek)', testament: 'NT' },
+  { book: 'John',    chapter: 3,  label: 'John 3 — For God So Loved the World (Greek)', testament: 'NT' },
+  { book: 'Romans',  chapter: 8,  label: 'Rom 8 — No Condemnation (Greek)', testament: 'NT' },
+  { book: 'Matthew', chapter: 5,  label: 'Matt 5 — Sermon on the Mount (Greek)', testament: 'NT' },
 ];
 
 export default function InterlinearLanding() {
@@ -63,10 +63,10 @@ export default function InterlinearLanding() {
           <div>
             <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <Languages size={20} style={{ color: 'var(--accent)' }} />
-              Interlineêre Bybel
+              Interlinear Bible
             </h1>
             <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 3 }}>
-              Woord-vir-woord Hebreeus & Grieks — met Afrikaans, Engels, Duits, Frans, Nederlands
+              Word-for-word Hebrew &amp; Greek — with English, Afrikaans, German, French, and Dutch glosses
             </p>
           </div>
         </div>
@@ -89,12 +89,12 @@ export default function InterlinearLanding() {
               <div>
                 <p style={{ fontWeight: 600, fontSize: '0.9rem', marginBottom: 4 }}>
                   {availability.seeded
-                    ? `Interlineêre data gereed — ${availability.total_words.toLocaleString()} woorde gelaai`
-                    : 'Interlineêre data word gelaai op agtergrond…'}
+                    ? `Interlinear data ready — ${availability.total_words.toLocaleString()} words loaded`
+                    : 'Loading interlinear data in the background…'}
                 </p>
                 <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                  📖 Hebreeus OT: {(availability.hebrew_ot_words || 0).toLocaleString()} woorde ·
-                  🏛️ Grieks NT: {(availability.greek_nt_words || 0).toLocaleString()} woorde
+                  📖 Hebrew OT: {(availability.hebrew_ot_words || 0).toLocaleString()} words ·
+                  🏛️ Greek NT: {(availability.greek_nt_words || 0).toLocaleString()} words
                 </p>
                 {!availability.seeded && (
                   <code style={{ fontSize: '0.75rem', color: 'var(--accent)', marginTop: 6, display: 'block' }}>
@@ -108,12 +108,12 @@ export default function InterlinearLanding() {
           {/* Navigator */}
           <div className="card" style={{ marginBottom: 28 }}>
             <h2 style={{ fontFamily: '"Lora", serif', fontSize: '1.05rem', marginBottom: 16, color: 'var(--text-primary)' }}>
-              Kies &apos;n Boek &amp; Hoofstuk
+              Choose a Book &amp; Chapter
             </h2>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <div style={{ flex: 2, minWidth: 180 }}>
                 <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
-                  BOEK / BOOK
+                  BOOK
                 </label>
                 <select
                   className="nav-select"
@@ -121,12 +121,12 @@ export default function InterlinearLanding() {
                   onChange={e => { setSelectedBook(e.target.value); setSelectedChapter(1); }}
                   style={{ width: '100%' }}
                 >
-                  <optgroup label="── Ou Testament (Hebreeus) ──">
+                  <optgroup label="── Old Testament (Hebrew) ──">
                     {books.filter((b: any) => b.testament === 'OT').map((b: any) => (
                       <option key={b.id} value={b.name}>{b.name}</option>
                     ))}
                   </optgroup>
-                  <optgroup label="── Nuwe Testament (Grieks) ──">
+                  <optgroup label="── New Testament (Greek) ──">
                     {books.filter((b: any) => b.testament === 'NT').map((b: any) => (
                       <option key={b.id} value={b.name}>{b.name}</option>
                     ))}
@@ -135,7 +135,7 @@ export default function InterlinearLanding() {
               </div>
               <div style={{ flex: 1, minWidth: 100 }}>
                 <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
-                  HOOFSTUK / CHAPTER
+                  CHAPTER
                 </label>
                 <select
                   className="nav-select"
@@ -149,7 +149,7 @@ export default function InterlinearLanding() {
                 </select>
               </div>
               <button className="btn btn-primary" onClick={go} style={{ height: 38, gap: 6 }}>
-                <BookOpen size={14} /> Open Interlineêr
+                <BookOpen size={14} /> Open Interlinear
               </button>
             </div>
           </div>
@@ -245,7 +245,7 @@ export default function InterlinearLanding() {
 
           {/* Featured passages */}
           <h2 style={{ fontFamily: '"Lora", serif', fontSize: '1rem', marginBottom: 14, color: 'var(--text-secondary)' }}>
-            Gewilde gedeeltes / Featured Passages
+            Featured Passages
           </h2>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
             {FEATURED.map(f => (
@@ -278,7 +278,7 @@ export default function InterlinearLanding() {
                     color: f.testament === 'OT' ? '#facc15' : '#60a5fa',
                     padding: '1px 8px', borderRadius: 20,
                   }}>
-                    {f.testament === 'OT' ? 'Hebreeus' : 'Grieks'}
+                    {f.testament === 'OT' ? 'Hebrew' : 'Greek'}
                   </span>
                   <p style={{ fontSize: '0.85rem', fontWeight: 500 }}>{f.label}</p>
                 </div>
@@ -290,16 +290,16 @@ export default function InterlinearLanding() {
           {/* Info box */}
           <div className="card" style={{ marginTop: 28, borderColor: 'rgba(167,139,250,0.2)' }}>
             <h3 style={{ fontFamily: '"Lora", serif', fontSize: '0.95rem', marginBottom: 12, color: 'var(--accent)' }}>
-              ℹ️ Hoe werk die interlineêr?
+              ℹ️ How does the Interlinear work?
             </h3>
             <div style={{ fontSize: '0.83rem', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-              <p>Elke woord word as &apos;n kaartjie gewys met:</p>
+              <p>Each word is displayed as an interactive card with:</p>
               <ul style={{ marginLeft: 20, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <li><strong style={{ color: 'var(--text-primary)' }}>Oorspronklike teks</strong> — Hebreeus (OT) of Grieks (NT)</li>
-                <li><strong style={{ color: 'var(--text-primary)' }}>Transliterasie</strong> — hoe om dit uit te spreek</li>
-                <li><strong style={{ color: 'var(--text-primary)' }}>Strong&apos;s nommer</strong> — klik om alle voorkoms te sien</li>
-                <li><strong style={{ color: 'var(--text-primary)' }}>Vertaling</strong> — Afrikaans, Engels, Duits, Frans, Nederlands</li>
-                <li><strong style={{ color: 'var(--text-primary)' }}>Morfologie</strong> — werkwoord, naamwoord, geslag, getal, tyd, ens.</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>Original script</strong> — Hebrew (OT) or Greek (NT)</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>Transliteration</strong> — phonetic pronunciation</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>Strong&apos;s number</strong> — click to view all occurrences across Scripture</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>Translation</strong> — English, Afrikaans, German, French, and Dutch</li>
+                <li><strong style={{ color: 'var(--text-primary)' }}>Morphology</strong> — verb tense, mood, voice, noun case, gender, number</li>
               </ul>
             </div>
             <p style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
