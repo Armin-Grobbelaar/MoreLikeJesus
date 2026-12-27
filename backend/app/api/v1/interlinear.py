@@ -7,7 +7,7 @@ import re
 import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
@@ -25,7 +25,38 @@ _BOOK_NUM_TO_NAME = {b["id"]: b["name"] for b in BOOKS}
 _BOOK_NUM_TO_TEST = {b["id"]: "NT" if b["testament"] == "NT" else "OT" for b in BOOKS}
 
 
+_TAGNT_STRONGS_RE = re.compile(r"^([GH]\d+[A-Za-z]?)=(.+)$")
+_TAGNT_ORIG_RE = re.compile(r"^(.+?)\s*\(([^)]+)\)$")
+
+
 def _word_to_dict(w: InterlinearWord) -> dict:
+    original = w.original
+    translit = w.translit
+    strongs = w.strongs
+    grammar_code = w.grammar_code
+    grammar_en = w.grammar_en
+    gloss_en = w.gloss_en
+    lemma = w.lemma
+
+    # Normalize TAGNT rows where col3=gloss_en, col4=lemma=gloss, col5=Strongs=Morph
+    if gloss_en:
+        m_sg = _TAGNT_STRONGS_RE.match(gloss_en.strip())
+        if m_sg:
+            real_strongs = m_sg.group(1)
+            real_morph = m_sg.group(2)
+            real_gloss = translit
+            real_translit = None
+            m_orig = _TAGNT_ORIG_RE.match(original or "")
+            if m_orig:
+                original = m_orig.group(1).strip()
+                real_translit = m_orig.group(2).strip()
+            if strongs and "=" in strongs:
+                lemma = strongs.split("=", 1)[0].strip()
+            strongs = real_strongs
+            grammar_code = real_morph
+            gloss_en = real_gloss
+            translit = real_translit
+
     return {
         "id":           w.id,
         "testament":    w.testament,
@@ -33,17 +64,17 @@ def _word_to_dict(w: InterlinearWord) -> dict:
         "chapter":      w.chapter,
         "verse":        w.verse,
         "word_num":     w.word_num,
-        "original":     w.original,
-        "translit":     w.translit,
-        "strongs":      w.strongs,
-        "grammar_code": w.grammar_code,
-        "grammar_en":   w.grammar_en,
-        "gloss_en":     w.gloss_en,
+        "original":     original,
+        "translit":     translit,
+        "strongs":      strongs,
+        "grammar_code": grammar_code,
+        "grammar_en":   grammar_en,
+        "gloss_en":     gloss_en,
         "gloss_af":     w.gloss_af,
         "gloss_de":     w.gloss_de,
         "gloss_fr":     w.gloss_fr,
         "gloss_nl":     w.gloss_nl,
-        "lemma":        w.lemma,
+        "lemma":        lemma,
         "direction":    "rtl" if w.testament == "OT" else "ltr",
     }
 
@@ -90,11 +121,20 @@ async def _translate_text_impl(raw_text: str, db: AsyncSession) -> dict:
         match_word: Optional[InterlinearWord] = None
         if _STRONGS_RE.match(tok):
             code = tok.upper()
-            stmt = select(InterlinearWord).where(InterlinearWord.strongs == code).limit(1)
+            stmt = (
+                select(InterlinearWord)
+                .where(or_(InterlinearWord.strongs == code, InterlinearWord.gloss_en.like(f"{code}=%")))
+                .limit(1)
+            )
             res = await db.execute(stmt)
             match_word = res.scalars().first()
             if not match_word and code[-1].isalpha():
-                stmt = select(InterlinearWord).where(InterlinearWord.strongs == code[:-1]).limit(1)
+                base = code[:-1]
+                stmt = (
+                    select(InterlinearWord)
+                    .where(or_(InterlinearWord.strongs == base, InterlinearWord.gloss_en.like(f"{base}=%")))
+                    .limit(1)
+                )
                 res = await db.execute(stmt)
                 match_word = res.scalars().first()
             if match_word:
@@ -124,17 +164,24 @@ async def _translate_text_impl(raw_text: str, db: AsyncSession) -> dict:
         res = await db.execute(stmt)
         match_word = res.scalars().first()
 
-        # Fuzzy match without diacritics/vowel points if exact match missed
+        # Fuzzy match stripping Hebrew/Greek diacritics & TAGNT parenthetical translit
         if not match_word:
-            stripped = _strip_marks(tok)
+            stripped = _strip_marks(tok).lower()
             if stripped:
-                stmt = (
-                    select(InterlinearWord)
-                    .where(InterlinearWord.original.ilike(f"%{stripped}%"))
-                    .limit(1)
-                )
-                res = await db.execute(stmt)
-                match_word = res.scalars().first()
+                try:
+                    norm_col = func.lower(
+                        func.regexp_replace(
+                            func.split_part(InterlinearWord.original, " ", 1),
+                            r"[\u0591-\u05C7\u0300-\u036F.,;:··׃־()\[\]]",
+                            "",
+                            "g",
+                        )
+                    )
+                    stmt = select(InterlinearWord).where(norm_col == stripped).limit(1)
+                    res = await db.execute(stmt)
+                    match_word = res.scalars().first()
+                except Exception:
+                    match_word = None
 
         if match_word:
             d = _word_to_dict(match_word)
@@ -322,7 +369,7 @@ async def get_strongs(code: str, db: AsyncSession = Depends(get_db)):
     code = code.upper().strip()
     stmt = (
         select(InterlinearWord)
-        .where(InterlinearWord.strongs == code)
+        .where(or_(InterlinearWord.strongs == code, InterlinearWord.gloss_en.like(f"{code}=%")))
         .order_by(InterlinearWord.book_number, InterlinearWord.chapter, InterlinearWord.verse)
         .limit(200)
     )

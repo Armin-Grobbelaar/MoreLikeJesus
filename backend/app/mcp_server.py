@@ -10,7 +10,10 @@ Transports:
 from datetime import date
 from typing import Optional
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer as FastMCP
+except ImportError:
+    from mcp.server.fastmcp import FastMCP
 from sqlalchemy import select, text
 
 from app.api.v1.interlinear import (
