@@ -7,7 +7,7 @@ import re
 import unicodedata
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, literal_column, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
@@ -171,7 +171,10 @@ async def _translate_text_impl(raw_text: str, db: AsyncSession) -> dict:
                 try:
                     norm_col = func.lower(
                         func.regexp_replace(
-                            func.split_part(InterlinearWord.original, " ", 1),
+                            func.normalize(
+                                func.split_part(InterlinearWord.original, " ", 1),
+                                literal_column("NFD"),
+                            ),
                             r"[\u0591-\u05C7\u0300-\u036F.,;:··׃־()\[\]]",
                             "",
                             "g",
@@ -181,6 +184,7 @@ async def _translate_text_impl(raw_text: str, db: AsyncSession) -> dict:
                     res = await db.execute(stmt)
                     match_word = res.scalars().first()
                 except Exception:
+                    await db.rollback()
                     match_word = None
 
         if match_word:
